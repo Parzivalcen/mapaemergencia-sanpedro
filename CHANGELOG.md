@@ -14,6 +14,17 @@ Este mapa también se hizo con ideas de la comunidad. Varias propuestas llegaron
 
 Y gracias a los miles de vecinos que reportaron y compartieron el link.
 
+## v2.1.4 · 12/12/2026
+- Árboles: con el mapa alejado, los árboles cercanos se agrupan en una burbuja con la cantidad y el color del más grave. Al tocarla, el mapa se acerca; de cerca se ven uno por uno. Además el mapa dibuja muchos menos marcadores y va más fluido en celulares.
+- Fuera del Gran Asunción el mapa se oscurece levemente, para que resalte la zona con datos por barrio.
+- "Por ciudad" suma la fila "Otras zonas": los vecinos que reportan fuera de las 10 ciudades (cerca del 3%, sobre todo Ypané, Limpio y Areguá) suman al total aunque no pinten barrios. El oscurecido de afuera es más suave para que esos reportes se vean.
+- Foto del árbol: además de sacarla en el momento, se puede elegir de la galería, por ejemplo una foto sacada sin señal. Igual se le borran la ubicación y los datos de la cámara.
+- Resumen: el botón "Ver informe en vivo" pasa al encabezado, visible apenas se abre, y "Buenas noticias" muestra los 2 barrios que más mejoran.
+
+## v2.1.3 · 12/12/2026
+- Puntos de ayuda: un solo aviso de "ya no está" ya no oculta el punto (antes bastaba el último voto, y en un momento quedaron ocultos los 42 puntos). Se cierra con 2 vecinos distintos que avisan que ya no está, o tras 2 días sin confirmar, igual que los árboles.
+- Los puntos de ayuda se ven como corazones azules, igual que el ícono de la capa. Un punto cerrado queda 24 h como corazón gris, para marcar que ahí hubo ayuda, y después sale del mapa.
+
 ## v2.1.2 · 13/12/2026
 - Informe en vivo: debajo de "actualizaciones" se muestra cuántas fueron cambios de estado reales (volvió o se cortó la luz, el agua o la señal), para distinguirlas de los "sigo igual".
 - El aviso "¿Cambió algo?" al volver a entrar aparece si tu último reporte tiene más de 1 hora (antes, 10 minutos), justo cuando deja de contar como reciente en el semáforo.

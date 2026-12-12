@@ -486,7 +486,15 @@ function renderCiudades() {
   const v = (o) => { if (o.n < MIN) return null; const sen = (o.sen0 + 0.5 * o.sen1) / o.n;
     return view.mode === "luz" ? o.luz0 / o.n : view.mode === "agua" ? o.agua0 / o.n : view.mode === "senal" ? sen : 0.5 * o.luz0 / o.n + 0.35 * o.agua0 / o.n + 0.15 * sen; };
   el.innerHTML = `<b>Por ciudad</b><div class="ch"><span></span><span>sin luz</span><span></span></div>${L.map((o) => { const p = o.luz0 / o.n;
-    return `<button data-ciudad="${esc(o.c)}"><span class="cn">${esc(o.c)}<small>${fmt(o.n)} vecinos</small></span><span class="cb"><i style="width:${Math.round(p * 100)}%;background:${colorFor(o.n >= MIN ? p : null)}"></i></span><span class="cp">${pct(p)}</span></button>`; }).join("")}`;
+    return `<button data-ciudad="${esc(o.c)}"><span class="cn">${esc(o.c)}<small>${fmt(o.n)} vecinos</small></span><span class="cb"><i style="width:${Math.round(p * 100)}%;background:${colorFor(o.n >= MIN ? p : null)}"></i></span><span class="cp">${pct(p)}</span></button>`; }).join("")}${otrasZonas()}`;
+}
+// vecinos fuera de las 10 ciudades: suman al total pero no pintan ningún barrio
+function otrasZonas() {
+  let n = 0, l0 = 0;
+  for (const r of current()) if (!BY_ID[r.barrio_id]) { n++; if (!r.luz) l0++; }
+  if (!n) return "";
+  const p = l0 / n;
+  return `<div class="otras"><span class="cn">Otras zonas<small>${fmt(n)} vecinos fuera de estas ciudades: suman al total, no al semáforo</small></span><span class="cb"><i style="width:${Math.round(p * 100)}%;background:${colorFor(n >= MIN ? p : null)}"></i></span><span class="cp">${pct(p)}</span></div>`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".ciud button[data-ciudad]"); if (!b) return;
@@ -671,12 +679,35 @@ const BOLT_SVG = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="t
 const DEMO_FOTOS = {};
 const fotoUrl = (p) => (DEMO ? DEMO_FOTOS[p] || "" : /^[0-9a-z/_.-]+$/.test(p || "") ? C.SUPABASE_URL + "/storage/v1/object/public/arboles/" + p : "");
 const ARB_MK = {};
+// Con el mapa alejado (zoom < 15) los árboles cercanos se agrupan en una burbuja con la cantidad
+// y el color del más grave; al tocarla, el mapa se acerca. Menos marcadores = mapa más fluido.
+const ARB_ZOOM = 15, ARB_POS = {};
 function renderArboles() {
   arbLayer.clearLayers(); for (const k in ARB_MK) delete ARB_MK[k];
   if (!arbOn) return;
   const yaVote = ls.get("sb_varb", {});
-  for (const c of arbolCells().sort((a, b) => a.max - b.max)) {
-    if (c.levantado && !c.levReciente) continue;              // levantado hace más de 24 h: no se muestra
+  const todas = arbolCells().filter((c) => !(c.levantado && !c.levReciente)); // levantado hace más de 24 h: no se muestra
+  for (const c of todas) ARB_POS[c.k] = [c.lat, c.lng];
+  let cells = todas;
+  if (map.getZoom() < ARB_ZOOM) {
+    const z = map.getZoom(), G = 56, grupos = new Map();
+    for (const c of todas) {
+      if (c.levantado) continue; // los levantados se ven solo de cerca
+      const pt = map.project([c.lat, c.lng], z), key = Math.floor(pt.x / G) + ":" + Math.floor(pt.y / G);
+      (grupos.get(key) || grupos.set(key, []).get(key)).push(c);
+    }
+    cells = [];
+    for (const g of grupos.values()) {
+      if (g.length === 1) { cells.push(g[0]); continue; }
+      const max = Math.max(...g.map((c) => c.max)), sz = g.length < 10 ? 34 : g.length < 100 ? 42 : 50;
+      const lat = g.reduce((a, c) => a + c.lat, 0) / g.length, lng = g.reduce((a, c) => a + c.lng, 0) / g.length;
+      L.marker([lat, lng], { zIndexOffset: 1000 + max * 100, keyboard: true, title: g.length + " árboles caídos: tocá para acercar",
+        icon: L.divIcon({ className: "", html: `<div class="arb-g" style="width:${sz}px;height:${sz}px;border-color:${ARB_COL[max]}">${g.length}</div>`, iconSize: [sz, sz], iconAnchor: [sz / 2, sz / 2] }) })
+        .on("click", () => map.fitBounds(L.latLngBounds(g.map((c) => [c.lat, c.lng])).pad(0.4), { maxZoom: ARB_ZOOM + 1, paddingTopLeft: [10, TOPPAD] }))
+        .addTo(arbLayer);
+    }
+  }
+  for (const c of cells.sort((a, b) => a.max - b.max)) {
     const f = BY_ID[c.barrio_id];
     const det = [4, 3, 2, 1].filter((v) => c.lv[v]).map((v) => `${c.lv[v]} ${ARB[v].toLowerCase()}`).join(" · ");
     const fotos = c.fotos.slice(-3).map(fotoUrl).filter(Boolean).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto del árbol caído" loading="lazy"></a>`).join("");
@@ -733,7 +764,7 @@ document.addEventListener("click", (e) => {
   const tr = e.target.closest(".arbt tr[data-id]");
   if (tr) { closeSheets(); setArb(true); const l = layer.getLayers().find((x) => x.feature.properties.id === tr.dataset.id); if (l) map.fitBounds(l.getBounds(), { paddingTopLeft: [20, TOPPAD], paddingBottomRight: [20, 100], maxZoom: 16 }); }
   const g = e.target.closest(".gal button[data-k]");
-  if (g) { closeSheets(); setArb(true); const m = ARB_MK[g.dataset.k]; if (m) { map.setView(m.getLatLng(), 17); setTimeout(() => m.openPopup(), 350); } }
+  if (g) { closeSheets(); setArb(true); const pos = ARB_POS[g.dataset.k]; if (pos) { map.setView(pos, 17); setTimeout(() => { const m = ARB_MK[g.dataset.k]; if (m) m.openPopup(); }, 450); } }
   if (e.target.closest("#shareRes")) compartirResumen();
 });
 
@@ -749,7 +780,7 @@ function renderProgreso() {
   }
   const net = {};
   for (const c of rec) if (c.servicio === "luz" && BY_ID[c.barrio_id]) net[c.barrio_id] = (net[c.barrio_id] || 0) + (c.cambio === "volvio" ? 1 : -1);
-  const top = Object.entries(net).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const top = Object.entries(net).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const otros = [aguaV && `▲ ${fmt(aguaV)} el agua`, senV && `▲ ${fmt(senV)} la señal`, arbL && `${fmt(arbL)} árbol${arbL > 1 ? "es" : ""} levantado${arbL > 1 ? "s" : ""}`].filter(Boolean);
   el.innerHTML = `<b>Buenas noticias · ${perTxt()}</b>
     <div class="bn"><span>▲ ${fmt(luzV)}</span> hogar${luzV === 1 ? "" : "es"} recuperaron la luz</div>
@@ -1272,17 +1303,23 @@ function addVoto(v) {
   const id = String(v.punto_id); const m = VOTOS.get(id) || new Map(); const cur = m.get(v.device_id);
   if (!cur || v.created_at >= cur.created_at) m.set(v.device_id, v); VOTOS.set(id, m);
 }
+// Estado de un punto de ayuda (misma lógica que los árboles):
+// · cerrado: 2 vecinos distintos avisan que ya no está después de la última confirmación, o 2 días sin confirmar
+// · un solo aviso no lo cierra: queda visible con la aclaración
+// · un punto cerrado se ve como corazón gris durante 24 h y después sale del mapa
 function pState(p) {
   const vs = [...(VOTOS.get(String(p.id)) || new Map()).values()];
-  const ev = [{ a: true, t: p.created_at }, ...vs.map((v) => ({ a: v.activo, t: v.created_at }))].sort((x, y) => (x.t < y.t ? 1 : -1));
-  const last = ev[0], yes = ev.find((e) => e.a);
   const si = vs.filter((v) => v.activo).length, no = vs.filter((v) => !v.activo).length;
-  if (!last.a) return { k: "off", txt: "Avisaron que ya no está · " + ago(last.t), si, no, lastYes: yes && yes.t };
-  const h = hoursSince(last.t);
-  if (h > 48) return { k: "off", txt: "Sin confirmar hace más de 2 días", si, no, lastYes: last.t };
-  if (h > 6) return { k: "old", txt: "Sin confirmar " + ago(last.t), si, no, lastYes: last.t };
-  return { k: "ok", txt: (si ? "Confirmado " : "Publicado ") + ago(last.t), si, no, lastYes: last.t };
+  const yesT = [p.created_at, ...vs.filter((v) => v.activo).map((v) => v.created_at)].sort().pop();
+  const noAfter = vs.filter((v) => !v.activo && v.created_at > yesT).map((v) => v.created_at).sort();
+  if (noAfter.length >= 2) { const t = noAfter[noAfter.length - 1]; return { k: "off", txt: "Avisaron que ya no está · " + ago(t), si, no, lastYes: yesT, offT: t }; }
+  const h = hoursSince(yesT);
+  if (h > 48) return { k: "off", txt: "Sin confirmar hace más de 2 días", si, no, lastYes: yesT, offT: new Date(Date.parse(yesT) + 48 * 3600e3).toISOString() };
+  const nota = noAfter.length === 1 ? " · 1 vecino dice que ya no está" : "";
+  if (h > 6) return { k: "old", txt: "Sin confirmar " + ago(yesT) + nota, si, no, lastYes: yesT };
+  return { k: "ok", txt: (si ? "Confirmado " : "Publicado ") + ago(yesT) + nota, si, no, lastYes: yesT };
 }
+const HEART = '<svg class="hz" viewBox="0 0 36 34" aria-hidden="true"><path d="M18 31.5C7.5 24.4 2 18.6 2 11.6 2 6.6 5.8 2.8 10.5 2.8c3.3 0 5.9 1.8 7.5 4.6 1.6-2.8 4.2-4.6 7.5-4.6C30.2 2.8 34 6.6 34 11.6c0 7-5.5 12.8-16 19.9z"/></svg>';
 const ayLayer = L.layerGroup(); if (view.ay) ayLayer.addTo(map);
 let ayFilter = "";
 function contactLink(c) {
@@ -1340,9 +1377,10 @@ function renderAyuda() {
   ayLayer.clearLayers();
   const ps = [...PUNTOS.values()].map((p) => ({ p, st: pState(p) }));
   for (const { p, st } of ps) {
-    if (st.k === "off") continue;
+    const off = st.k === "off";
+    if (off && hoursSince(st.offT) > 24) continue; // cerrado hace más de un día: sale del mapa
     const k = (p.tipos || [])[0] || "otro";
-    L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html: `<div class="ay-m ${st.k}">${ico(k)}</div>`, iconSize: [34, 34], iconAnchor: [17, 40] }), keyboard: true, title: p.nombre })
+    L.marker([p.lat, p.lng], { zIndexOffset: off ? -500 : 0, icon: L.divIcon({ className: "", html: off ? `<div class="ay-m off">${HEART}</div>` : `<div class="ay-m ${st.k}">${HEART}${ico(k, 15)}</div>`, iconSize: off ? [24, 23] : [36, 34], iconAnchor: off ? [12, 22] : [18, 32] }), keyboard: true, title: p.nombre + (off ? " (ya no está)" : "") })
       .on("click", () => openPunto(p.id)).addTo(ayLayer);
   }
   // lista
@@ -1645,6 +1683,14 @@ async function load() {
   }
 }
 // límites de las ciudades (línea marcada) y su nombre con el mapa alejado
+// fuera del Gran Asunción el mapa se oscurece: un polígono del tamaño del mundo con las ciudades como huecos
+if (window.CIUDADES) {
+  map.createPane("mascara"); map.getPane("mascara").style.zIndex = 350; map.getPane("mascara").style.pointerEvents = "none";
+  const mundo = [[-85, -180], [-85, 180], [85, 180], [85, -180]];
+  const huecos = window.CIUDADES.features.map((f) => f.geometry.coordinates[0].map(([x, y]) => [y, x]));
+  L.polygon([mundo, ...huecos], { pane: "mascara", stroke: false, fillColor: "#0b1016", fillOpacity: 0.25, interactive: false }).addTo(map);
+}
+map.on("zoomend", () => { if (arbOn) renderArboles(); });
 const ciudLayer = L.geoJSON(window.CIUDADES || { type: "FeatureCollection", features: [] }, {
   style: { color: "#1b1f24", weight: 2.2, opacity: 0.55, fill: false }, interactive: false,
 }).addTo(map);
