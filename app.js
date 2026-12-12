@@ -443,7 +443,24 @@ function renderMap() {
   }
   if (popupB && popupFeat) { const h = popupHtml(popupFeat); if (h !== popupB.getContent()) popupB.setContent(h); }
 }
+// Leyenda: completa en pantallas anchas (compu) y compacta en celulares, donde el espacio vale más
+const LEG_ANCHA = matchMedia("(min-width: 900px)");
+function legendFull() {
+  const t = { general: "Estado general", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Problemas de señal " + view.op : "Problemas de señal" }[view.mode];
+  const r = view.mode === "general"
+    ? [["bad", "Crítico"], ["mid", "Complicado"], ["ok", "Mayormente bien"]]
+    : [["bad", "60% o más"], ["mid", "30 a 59%"], ["ok", "Menos de 30%"]];
+  const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>Menos de ${MIN} reportes</div>${view.bar ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
+  const arb = typeof arbOn !== "undefined" && arbOn
+    ? `<b${est ? ' style="margin-top:6px"' : ""}>Árboles caídos</b>${[[1, "En la vereda"], [2, "Ocupa un carril"], [3, "Corta el paso"], [4, "Sobre cables ⚡"]].map(([v, l]) => `<div><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</div>`).join("")}` : "";
+  return est + arb;
+}
+LEG_ANCHA.addEventListener("change", () => renderLegend());
 function renderLegend() {
+  if (LEG_ANCHA.matches) {
+    const h = legendFull(); $("#legend").classList.add("full"); $("#legend").innerHTML = h; $("#legend").style.display = h ? "" : "none"; return;
+  }
+  $("#legend").classList.remove("full");
   // compacta: una fila de colores y, debajo, la intensidad por frescura (ocupa ~45 px en vez de ~150)
   const t = { general: "", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Señal " + view.op : "Sin señal" }[view.mode];
   const r = view.mode === "general"
@@ -1121,13 +1138,38 @@ document.addEventListener("click", (e) => {
 });
 addEventListener("online", retryPending);
 setInterval(retryPending, 30000);
+// "Enviar mi reporte": el vecino decide a quién mandarlo (comisión vecinal, Municipalidad, familia).
+// El código sale del identificador anónimo del celular: es siempre el mismo, sin nombre ni teléfono.
+const miCodigo = () => "ME-" + String(deviceId || "").replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase();
+function textoMiReporte() {
+  const m = ls.get("sb_mine", null); if (!m) return "";
+  const f = m.barrio_id && BY_ID[m.barrio_id], L = lvl(m), d = new Date(m.created_at);
+  const hh = d.toLocaleString("es-PY", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return [
+    "📍 Mi reporte en mapaemergencia.org",
+    "Código: " + miCodigo() + " · " + hh,
+    f ? nomB(f) : "Gran Asunción",
+    "Luz: " + (m.luz ? "tengo" : "no tengo") + " · Agua: " + (m.agua ? "tengo" : "no tengo") + " · Señal: " + ["sin señal", "va y viene", "buena"][L] + (m.operadora ? " (" + m.operadora + ")" : ""),
+    ...(ARBOL_ON && m.arbol > 0 ? ["Árbol caído: " + ARB[m.arbol].toLowerCase()] : []),
+    "Ubicación aproximada: https://maps.google.com/?q=" + m.lat + "," + m.lng,
+    "Reporte anónimo: el código identifica siempre al mismo celular, sin saber de quién es."
+  ].join("\n");
+}
+function miReporteHtml() {
+  return `<a class="btn wa mine-wa" href="https://wa.me/" target="_blank" rel="noopener">Enviar mi reporte por WhatsApp</a>
+    <details class="anon"><summary>Es anónimo · código <b>${esc(miCodigo())}</b> · <u>¿Qué significa?</u></summary>
+    <p>Tu reporte no tiene nombre ni teléfono. El código identifica siempre a este celular, sin saber quién sos, y sirve para hacer el seguimiento: si actualizás tu estado, el código es el mismo. Si lo enviás, quien lo reciba sabrá que el reporte es tuyo.</p></details>`;
+}
+// el texto se arma al tocar, así sale con el estado más reciente (también después de una actualización rápida)
+document.addEventListener("click", (e) => { const a = e.target.closest(".mine-wa"); if (a) a.href = "https://wa.me/?text=" + encodeURIComponent(textoMiReporte()); });
 function showDone(st) {
   $("#formWrap").hidden = true; $("#quick").hidden = true; $("#doneWrap").hidden = false;
   $("#doneWrap h3").textContent = st === "offline" ? "Guardado en tu teléfono" : st === "wait" ? "Reporte pendiente" : "¡Gracias! Reporte enviado";
   $("#doneWrap p").textContent = st === "offline"
     ? "No hay conexión ahora. Se envía solo apenas vuelva la señal, mejor si dejás esta página abierta. Hasta entonces no aparece para los demás."
     : st === "wait" ? "Se envía solo en menos de un minuto (hay un límite de 1 reporte por minuto)."
-    : "Cuando cambie algo, tocá «Actualizar mi estado» y avisá con un toque que volvió la luz, el agua o la señal.";
+    : "Si algo cambia, actualizá tu estado: así el mapa sigue al día.";
+  $("#doneMine").innerHTML = miReporteHtml();
   updateDock();
 }
 
@@ -1195,6 +1237,7 @@ function renderQuick(mine) {
     ["same", "Sigo igual (confirmar)", "same"]
   ];
   $("#qg").innerHTML = btns.map(([k, t, c]) => `<button class="${c}" data-k="${k}">${t}</button>`).join("");
+  $("#qMine").innerHTML = miReporteHtml();
 }
 function quickRow(k) {
   const mine = ls.get("sb_mine", null); if (!mine) return null;
@@ -1380,7 +1423,7 @@ function renderAyuda() {
     const off = st.k === "off";
     if (off && hoursSince(st.offT) > 24) continue; // cerrado hace más de un día: sale del mapa
     const k = (p.tipos || [])[0] || "otro";
-    L.marker([p.lat, p.lng], { zIndexOffset: off ? -500 : 0, icon: L.divIcon({ className: "", html: off ? `<div class="ay-m off">${HEART}</div>` : `<div class="ay-m ${st.k}">${HEART}${ico(k, 15)}</div>`, iconSize: off ? [24, 23] : [36, 34], iconAnchor: off ? [12, 22] : [18, 32] }), keyboard: true, title: p.nombre + (off ? " (ya no está)" : "") })
+    L.marker([p.lat, p.lng], { zIndexOffset: off ? -500 : 0, icon: L.divIcon({ className: "", html: off ? `<div class="ay-m off">${HEART}</div>` : `<div class="ay-m ${st.k}">${HEART}${ico(k, 12)}</div>`, iconSize: off ? [20, 19] : [28, 26], iconAnchor: off ? [10, 18] : [14, 25] }), keyboard: true, title: p.nombre + (off ? " (ya no está)" : "") })
       .on("click", () => openPunto(p.id)).addTo(ayLayer);
   }
   // lista

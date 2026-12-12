@@ -14,10 +14,15 @@ Este mapa también se hizo con ideas de la comunidad. Varias propuestas llegaron
 
 Y gracias a los miles de vecinos que reportaron y compartieron el link.
 
+## v2.1.5 · 12/12/2026
+- "Enviar mi reporte por WhatsApp": después de reportar, y en "Actualizar", cada vecino puede mandar su reporte a quien quiera (su comisión vecinal, la Municipalidad, su familia) con un código para el seguimiento. El reporte sigue siendo anónimo: el código identifica siempre al mismo celular, sin nombre ni teléfono. El mapa no envía nada por su cuenta.
+- El antiguo "Compartir por WhatsApp" pasa a llamarse "Invitar a vecinos a reportar".
+
 ## v2.1.4 · 12/12/2026
 - Árboles: con el mapa alejado, los árboles cercanos se agrupan en una burbuja con la cantidad y el color del más grave. Al tocarla, el mapa se acerca; de cerca se ven uno por uno. Además el mapa dibuja muchos menos marcadores y va más fluido en celulares.
 - Fuera del Gran Asunción el mapa se oscurece levemente, para que resalte la zona con datos por barrio.
 - "Por ciudad" suma la fila "Otras zonas": los vecinos que reportan fuera de las 10 ciudades (cerca del 3%, sobre todo Ypané, Limpio y Areguá) suman al total aunque no pinten barrios. El oscurecido de afuera es más suave para que esos reportes se vean.
+- Leyenda: en la compu vuelve la versión completa en columna; en el celular sigue la compacta de una línea. Los corazones de ayuda son un poco más chicos.
 - Foto del árbol: además de sacarla en el momento, se puede elegir de la galería, por ejemplo una foto sacada sin señal. Igual se le borran la ubicación y los datos de la cámara.
 - Resumen: el botón "Ver informe en vivo" pasa al encabezado, visible apenas se abre, y "Buenas noticias" muestra los 2 barrios que más mejoran.
 
