@@ -444,13 +444,18 @@ function renderMap() {
   if (popupB && popupFeat) { const h = popupHtml(popupFeat); if (h !== popupB.getContent()) popupB.setContent(h); }
 }
 function renderLegend() {
-  const t = { general: "Estado general", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Problemas de señal " + view.op : "Problemas de señal" }[view.mode];
+  // compacta: una fila de colores y, debajo, la intensidad por frescura (ocupa ~45 px en vez de ~150)
+  const t = { general: "", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Señal " + view.op : "Sin señal" }[view.mode];
   const r = view.mode === "general"
-    ? [["bad", "Crítico"], ["mid", "Complicado"], ["ok", "Mayormente bien"]]
-    : [["bad", "60% o más"], ["mid", "30 a 59%"], ["ok", "Menos de 30%"]];
-  const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>Menos de ${MIN} reportes</div>${view.bar ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
+    ? [["bad", "Crítico"], ["mid", "Complicado"], ["ok", "Bien"]]
+    : [["bad", "60% o más"], ["mid", "30–59%"], ["ok", "&lt;30%"]];
+  const it = (bg, l) => `<span><i style="background:${bg}"></i>${l}</span>`;
+  const est = view.bar || view.pts
+    ? `<div class="l1">${t ? `<b>${esc(t)}</b>` : ""}${r.map(([c, l]) => it(COL[c], l)).join("")}</div>` +
+      `<div class="l2">${it(COL.nd, "Pocos datos")}${view.bar ? `<span><span class="fr">${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</span>` : ""}</div>`
+    : "";
   const arb = typeof arbOn !== "undefined" && arbOn
-    ? `<b${est ? ' style="margin-top:6px"' : ""}>Árboles caídos</b>${[[1, "En la vereda"], [2, "Ocupa un carril"], [3, "Corta el paso"], [4, "Sobre cables ⚡"]].map(([v, l]) => `<div><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</div>`).join("")}` : "";
+    ? `<div class="l1"><b>Árboles</b>${[[1, "Vereda"], [2, "Carril"], [3, "Corta paso"], [4, "Cables"]].map(([v, l]) => `<span><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</span>`).join("")}</div>` : "";
   $("#legend").innerHTML = est + arb;
   $("#legend").style.display = est || arb ? "" : "none";
 }
@@ -1000,10 +1005,14 @@ $("#sendBtn").addEventListener("click", async () => {
     recorte: !form.luz && form.desde === "recorte",
     nota: $("#nota").value.trim().slice(0, 140) || null
   };
+  if (ls.get("sb_foto_pend", null) != null && (fotoPath || !(form.arbol > 0))) { fotoDB.del(); ls.set("sb_foto_pend", null); }
   try {
     const st = await submit(row);
-    $("#nota").value = ""; clearFoto(); showDone(st);
-    if (fotoFail) $("#doneWrap p").textContent += " (La foto no se pudo subir, pero el reporte sí.)";
+    let fotoGuardada = false;
+    if (fotoFail && st !== "sent") { fotoGuardada = await fotoDB.set(form.foto); if (fotoGuardada) ls.set("sb_foto_pend", 0); }
+    $("#nota").value = ""; clearFoto(); showDone(st); renderEnvio();
+    if (fotoFail) $("#doneWrap p").textContent += st === "sent" ? " (La foto no se pudo subir, pero el reporte sí.)"
+      : fotoGuardada ? " La foto también quedó guardada y se sube junto con el reporte." : " La foto no se pudo guardar en el teléfono; el reporte sí.";
   } catch (e) {
     err.textContent = e.message || "No se pudo enviar.";
   } finally { b.disabled = false; b.textContent = "Enviar reporte"; }
@@ -1042,11 +1051,24 @@ async function retryPending() {
   if (!p || retrying) return;
   retrying = true;
   try {
+    const fp = ls.get("sb_foto_pend", null);
+    if (fp != null) {
+      const blob = FOTO_ON && p.arbol > 0 ? await fotoDB.get() : null;
+      if (!blob) { ls.set("sb_foto_pend", null); fotoDB.del(); }
+      else {
+        try { p.foto = await subirFoto(blob); ls.set("sb_pending", p); ls.set("sb_foto_pend", null); fotoDB.del(); }
+        catch (e) {
+          const n = navigator.onLine ? fp + 1 : fp;
+          if (!navigator.onLine || n < 3) { ls.set("sb_foto_pend", n); schedule(30000); return; } // esperar señal
+          ls.set("sb_foto_pend", null); fotoDB.del(); // 3 intentos con red: mandar el reporte sin foto para no trabarlo
+        }
+      }
+    }
     const st = await submit(p);
     if (st === "sent") { $("#liveTxt").textContent = "Tu reporte pendiente ya se envió."; $("#qmsg").textContent = "Enviado."; setTimeout(renderLive, 4000); }
   } catch (e) {
     // rechazado por el servidor: no insistir solo, pero guardar las respuestas para revisarlas y reenviarlas
-    ls.set("sb_pending", null);
+    ls.set("sb_pending", null); ls.set("sb_foto_pend", null); fotoDB.del();
     ls.set("sb_rechazado", { row: p, msg: String(e.message || "").slice(0, 160), t: Date.now() });
   } finally { retrying = false; renderEnvio(); }
 }
@@ -1058,7 +1080,8 @@ function renderEnvio() {
     el.innerHTML = `<span>Tu último reporte no se pudo enviar.</span><button type="button" id="envRev">Revisar y reintentar</button><button type="button" class="x" id="envX" aria-label="Descartar">×</button>`;
   } else if (pen) {
     el.className = "envio"; el.hidden = false;
-    el.innerHTML = `<span>Tu reporte está guardado en el teléfono y se envía solo cuando haya señal. Todavía no aparece para los demás.</span>`;
+    const conFoto = ls.get("sb_foto_pend", null) != null;
+    el.innerHTML = `<span>${conFoto ? "Tu reporte y la foto están guardados en el teléfono y se envían" : "Tu reporte está guardado en el teléfono y se envía"} solo cuando haya señal. Todavía no aparece para los demás.</span>`;
   } else el.hidden = true;
 }
 document.addEventListener("click", (e) => {
@@ -1088,6 +1111,16 @@ async function comprimirFoto(file) {
   // volver a dibujar en un canvas borra los datos ocultos de la cámara (GPS, modelo)
   return await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.72));
 }
+// foto pendiente: si no hay señal, se guarda en el teléfono (IndexedDB) y se sube junto con el reporte en cola
+const fotoDB = (() => {
+  const abrir = () => new Promise((ok, ko) => { const r = indexedDB.open("mapa", 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+  const op = async (modo, fn) => { const db = await abrir(); return new Promise((ok, ko) => { const tx = db.transaction("f", modo), q = fn(tx.objectStore("f")); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => ko(tx.error); }); };
+  return {
+    set: (b) => op("readwrite", (st) => st.put(b, "pend")).then(() => true).catch(() => false),
+    get: () => op("readonly", (st) => st.get("pend")).catch(() => null),
+    del: () => op("readwrite", (st) => st.delete("pend")).catch(() => null)
+  };
+})();
 async function subirFoto(blob) {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
   const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).toLowerCase();
@@ -1175,7 +1208,7 @@ let nudgeShownFor = "", reingresoPendiente = true;
 function nudgeCheck() {
   const mine = ls.get("sb_mine", null);
   if (!mine || picking || $(".sheet.show")) return;
-  // cada vez que alguien que ya reportó vuelve a entrar, se le pregunta (salvo que haya reportado hace menos de 10 min)
+  // cada vez que alguien que ya reportó vuelve a entrar, se le pregunta (salvo que haya reportado hace menos de 1 h, cuando su dato deja de verse reciente)
   const reingreso = reingresoPendiente; reingresoPendiente = false;
   const minDesde = (Date.now() - new Date(mine.created_at).getTime()) / 60000;
   if (!reingreso && Date.now() - ls.get("sb_nudge_off", 0) < 55 * 60000) return; // descartado hace menos de una hora
@@ -1193,7 +1226,7 @@ function nudgeCheck() {
     n = { id: "agua1", t: `Vecinos ${zona} avisan que volvió el agua. ¿A vos también?`, yes: ["agua1", "Sí, volvió"], no: ["same", "No, sigo igual"] };
   else if (ARBOL_ON && mine.arbol == null)
     n = { id: "arbolq", t: UBIC_ON ? "¿Hay un árbol caído en tu cuadra o viste uno cerca?" : "¿Hay un árbol caído en tu cuadra?", yes: ["arbolNo", "No hay"], no: ["arbolForm", "Sí, hay uno"] };
-  else if (hoursSince(mine.created_at) >= 1 || (reingreso && minDesde >= 10))
+  else if (hoursSince(mine.created_at) >= 1 || (reingreso && minDesde >= 60))
     n = { id: "old", t: `¿Cambió algo en tu barrio? Es importante que tu reporte esté actualizado. Tu último reporte fue ${ago(mine.created_at)}.`, yes: ["same", "Sigo igual"], no: ["open", "Sí, actualizar"] };
   if (!n || nudgeShownFor === n.id + mine.created_at) return;
   nudgeShownFor = n.id + mine.created_at;
@@ -1409,7 +1442,7 @@ function renderInfo() {
     return `<li><span class="t">${esc(it.nombre)}${it.detalle ? `<small>${esc(it.detalle)}</small>` : ""}</span>${act}</li>`;
   }).join("")}</ul>`).join("");
   const tips = (C.CONSEJOS || []).length ? `<h3>Consejos durante el corte</h3><ul class="tips">${C.CONSEJOS.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
-  const about = `<div class="about"><b>Iniciativa ciudadana independiente</b>, no oficial. Reportes anónimos de vecinos, sin verificar. Código y datos abiertos. <b>Emergencias: 911.</b> <a href="terminos.html" target="_blank" rel="noopener">Términos y privacidad</a>${REPO ? ` · <a href="${esc(REPO)}" target="_blank" rel="noopener">Código abierto</a>` : ""}<span class="mas"><a href="informe.html" target="_blank" rel="noopener">Informe en vivo</a> · <a href="panel.html" target="_blank" rel="noopener">Panel técnico</a></span>${C.GRACIAS ? `<span class="mas gr">${esc(C.GRACIAS)}${REPO ? ` <a href="${esc(REPO.replace(/\/$/, ""))}/blob/main/CHANGELOG.md#gracias" target="_blank" rel="noopener">Ver aportes</a>` : ""}</span>` : ""}</div>`;
+  const about = `<div class="about"><b>Iniciativa ciudadana independiente</b>, no oficial. Reportes anónimos de vecinos, sin verificar. Código y datos abiertos. <b>Emergencias: 911.</b> <a href="terminos.html" target="_blank" rel="noopener">Términos y privacidad</a>${REPO ? ` · <a href="${esc(REPO)}" target="_blank" rel="noopener">Código abierto</a>` : ""}<span class="mas">Colores del mapa: rojo, crítico; amarillo, complicado; verde, mayormente bien; gris, menos de ${MIN} reportes. El color es más fuerte si el barrio tuvo reportes en la última hora, intermedio entre 1 y 3 h, y tenue si pasaron más de 3 h.</span><span class="mas"><a href="informe.html" target="_blank" rel="noopener">Informe en vivo</a> · <a href="panel.html" target="_blank" rel="noopener">Panel técnico</a></span>${C.GRACIAS ? `<span class="mas gr">${esc(C.GRACIAS)}${REPO ? ` <a href="${esc(REPO.replace(/\/$/, ""))}/blob/main/CHANGELOG.md#gracias" target="_blank" rel="noopener">Ver aportes</a>` : ""}</span>` : ""}</div>`;
   const arbol = C.ARBOLES_WA ? `<button class="btn arbol" id="arbolBtn"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 20v-6M11 14c-4 0-6-2.5-6-5.2C5 6 7.6 3 11 3s6 3 6 5.8C17 11.5 15 14 11 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>¿Árbol caído? Avisá a la Municipalidad<small>Marcás el lugar y se abre WhatsApp con la ubicación</small></span></button>` : "";
   const nov = (C.NOVEDADES || []).slice(0, 2);
   const novs = nov.length ? `<div class="nov"><b>Novedades</b><ul>${nov.map((n) => `<li><span>${esc(n.fecha)}</span>${esc(n.texto)}</li>`).join("")}</ul>${REPO ? `<a href="${esc(REPO.replace(/\/$/, ""))}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Ver todas las actualizaciones</a>` : ""}</div>` : "";

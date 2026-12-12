@@ -65,6 +65,7 @@ h2{font-size:17px;margin:26px 0 4px}
 .btns{display:flex;gap:8px;margin-top:16px}.btns a,.btns button{flex:1;text-align:center;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:11px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer}
 .btns .p{background:var(--acc);color:#fff;border-color:var(--acc)}
 footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24px}footer a{color:inherit}
+.kpi .kd{display:block;margin-top:4px;font-size:12px;line-height:1.3;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -80,7 +81,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
   <div class="note">
     <b>Cómo leer estos datos</b>
     <ul>
-      <li>Son reportes anónimos de vecinos, sin verificar. Cada "vecino" es un celular o navegador. "Actualizaciones" son las veces que un vecino volvió a confirmar o cambió su estado (incluye "sigo igual").</li>
+      <li>Son reportes anónimos de vecinos, sin verificar. Cada "vecino" es un celular o navegador. "Actualizaciones" son las veces que un vecino volvió a reportar, incluidos los "sigo igual", que mantienen al día el color del barrio. "Cambios de estado" son las actualizaciones en las que a un vecino le volvió o se le cortó la luz, el agua o la señal.</li>
       <li>Luz, agua y señal: último reporte de cada vecino en las últimas 24 h. La evolución muestra el % de reportes de cada hora.</li>
       <li>Árboles: la cifra principal cuenta zonas de ~100 m con un árbol reportado por 2 o más vecinos, o reportado por uno y confirmado por otro ("sigue ahí"). Sale del conteo cuando 2 vecinos confirman que ya lo levantaron. Los reportes sin depurar pueden repetir el mismo árbol y no se dan de baja solos cuando se levanta: solo si un vecino lo marca.</li>
     </ul>
@@ -176,7 +177,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
     h += `<p class="lead">${nf(D.vecinos)} vecinos reportaron su situación${sinLuz != null ? `: ${pf(sinLuz, 0).replace(",0", "")} sigue sin luz` : ""}${arbTop != null ? CONF ? ` y hay árboles caídos confirmados en ${nf(arbTop)} puntos de la ciudad` : ` y hay ${nf(arbTop)} árboles caídos sin levantar` : ""}.</p>`;
     h += `<div class="kpis k4">
       <div class="kpi acc"><b>${nf(D.vecinos)}</b><span>vecinos reportaron</span></div>
-      <div class="kpi"><b>${nf(Math.max(0, (D.reportes || 0) - (D.vecinos || 0)))}</b><span>actualizaciones</span></div>
+      <div class="kpi"><b>${nf(Math.max(0, (D.reportes || 0) - (D.vecinos || 0)))}</b><span>actualizaciones</span>${CAMBIOS_TOT != null ? `<small class="kd">${nf(CAMBIOS_TOT)} con cambio de estado</small>` : ""}</div>
       <div class="kpi bad"><b>${pf(sinLuz, 1)}</b><span>sin luz</span></div>
       <div class="kpi"><b>${nf(arbTop)}</b><span>${CONF ? "árboles caídos confirmados" : "árboles caídos"}</span></div></div>`;
 
@@ -270,11 +271,11 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
   $("#app").addEventListener("keydown", (e) => { const el = e.target.closest("[data-rk]"); if (el && last && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(el); } });
 
   /* ---------- datos ---------- */
-  let last = null, actualizado = null, CAMB = null;
+  let last = null, actualizado = null, CAMB = null, CAMBIOS_TOT = null, totAt = 0;
   async function cargar() {
     try {
       let D;
-      if (DEMO) { D = demo(); CAMB = demoCambios(); }
+      if (DEMO) { D = demo(); CAMB = demoCambios(); CAMBIOS_TOT = Math.round(Math.max(0, (D.reportes || 0) - (D.vecinos || 0)) * 0.17); }
       else {
         const r = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/informe", {
           method: "POST", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
@@ -284,6 +285,12 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
           const rc = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/cambios_rapidos", {
             method: "POST", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
           if (rc.ok) CAMB = await rc.json();
+        } catch (e) {}
+        // total de cambios de estado desde el inicio: sale del panel técnico (en caché); se pide cada 15 min como mucho
+        if (Date.now() - totAt > 15 * 60000) try {
+          const rp = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/panel", {
+            method: "POST", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
+          if (rp.ok) { const t = ((await rp.json()) || {}).tecnico || {}; if (t.act_cambio != null) { CAMBIOS_TOT = t.act_cambio; totAt = Date.now(); } }
         } catch (e) {}
       }
       if (!D || D.vecinos == null) throw new Error("vacío");

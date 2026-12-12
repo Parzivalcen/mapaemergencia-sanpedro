@@ -14,6 +14,14 @@ Este mapa también se hizo con ideas de la comunidad. Varias propuestas llegaron
 
 Y gracias a los miles de vecinos que reportaron y compartieron el link.
 
+## v2.1.2 · 13/12/2026
+- Informe en vivo: debajo de "actualizaciones" se muestra cuántas fueron cambios de estado reales (volvió o se cortó la luz, el agua o la señal), para distinguirlas de los "sigo igual".
+- El aviso "¿Cambió algo?" al volver a entrar aparece si tu último reporte tiene más de 1 hora (antes, 10 minutos), justo cuando deja de contar como reciente en el semáforo.
+
+## v2.1.1 · 12/12/2026
+- Fotos de árboles sin señal: la foto queda guardada en el teléfono junto con el reporte y se sube sola cuando vuelve la señal. Antes, el reporte se guardaba pero la foto se perdía.
+- Leyenda del mapa compacta: los colores en una fila y la intensidad debajo. Ocupa menos de un tercio que antes. La explicación completa de los colores pasó a Info.
+
 ## v2.1 · 12/12/2026
 - Árboles: al tocar un árbol en el mapa, cualquier vecino puede marcar "Sigue ahí" o "Ya lo levantaron" (idea de @oscarnortiz, #6). Un árbol cuenta como confirmado con 2 reportes, o con 1 reporte + 1 "sigue ahí". Cuando 2 vecinos dicen que ya lo levantaron, se muestra con ✓ durante 24 h y sale del conteo. Las mismas reglas valen en el mapa, el Resumen, el informe y los contadores.
 - Los árboles levantados también suman en "Buenas noticias" y en el informe en vivo.
