@@ -398,8 +398,10 @@ const colorFor = (v) => (v == null ? COL.nd : v >= 0.6 ? COL.bad : v >= 0.3 ? CO
 const ASIST_ON = C.ASISTENCIA !== false;
 const ASIST_CATS = Array.isArray(C.ASISTENCIA_CATS) ? C.ASISTENCIA_CATS.slice() : [];
 const ASIST_NIVEL = C.ASISTENCIA_NIVEL || { rojo: 5, amarillo: 2 };
+const ASIST_COL = C.ASISTENCIA_COLOR || "#7c3aed";   // violeta: distinto de rojo/amarillo/verde de los reportes
 const ASISTENCIA = new Map();   // id -> pedido {id, created_at, device_id, lat, lng, barrio_id, cats, detalle, estado}
 let AST = null;                  // agregado por barrio; se rehace cuando cambian los pedidos
+let asistPtsDirty = true;        // los puntos del mapa se redibujan cuando cambian los pedidos
 function asistAgg() {
   const A = {};
   for (const f of FEATS) A[f.properties.id] = { n: 0, cats: {}, last: null };
@@ -422,7 +424,7 @@ function addAsist(p) {
   const k = String(p.id), prev = ASISTENCIA.get(k);
   if (prev && prev.created_at > p.created_at) return;
   if (!p.barrio_id && p.lat != null) { const f = barrioAt(p.lat, p.lng); if (f) p.barrio_id = f.properties.id; }
-  ASISTENCIA.set(k, p); AST = null;
+  ASISTENCIA.set(k, p); AST = null; asistPtsDirty = true;
 }
 let asistAt = 0, asistBusy = false;
 async function loadAsistencia(force) {
@@ -432,11 +434,32 @@ async function loadAsistencia(force) {
   try {
     const rows = (await store.loadAsist()) || [];
     ASISTENCIA.clear(); rows.forEach(addAsist);
-    AST = null; asistAt = Date.now();
+    AST = null; asistAt = Date.now(); asistPtsDirty = true;
     renderAsistLista();
     if (view.mode === "asist") { renderMap(); }
   } catch (e) { console.warn("asistencia", e); }
   finally { asistBusy = false; }
+}
+// Pedidos puntuales en el mapa. Van en violeta para no confundirlos con los
+// puntos de reporte (rojo/amarillo/verde) ni con los corazones de puntos de ayuda.
+const asistLayer = L.layerGroup();
+function renderAsistPts() {
+  if (!ASIST_ON || !asistPtsDirty) return;
+  asistPtsDirty = false;
+  asistLayer.clearLayers();
+  for (const p of ASISTENCIA.values()) {
+    if (p.estado === "atendido" || p.lat == null || p.lng == null) continue;
+    const f = p.barrio_id ? BY_ID[p.barrio_id] : null;
+    const cats = (p.cats || []).join(" · ");
+    const mk = L.circleMarker([p.lat, p.lng], {
+      radius: 7, color: "#ffffff", weight: 2, opacity: 1, fillColor: ASIST_COL, fillOpacity: 0.95,
+    });
+    mk.bindPopup(`<div class="pp"><h3>Pedido de asistencia</h3>
+      <div class="m">${f ? esc(nomB(f)) : "Sin barrio"} · ${esc(ago(p.created_at))}</div>
+      <div style="margin-top:4px">${esc(cats)}</div>
+      ${p.detalle ? `<div class="m" style="margin-top:6px">${esc(p.detalle)}</div>` : ""}</div>`, { maxWidth: 260 });
+    mk.addTo(asistLayer);
+  }
 }
 
 /* ---------- mapa ---------- */
@@ -593,6 +616,11 @@ function renderMap(actualizarPuntos = true) {
     return { fillColor: colorFor(v), fillOpacity: (v == null ? 0.25 : 0.68 * FRESCO[frescura(AGG[f.properties.id])]) * fade, opacity: 1 };
   });
   renderLegend();
+  // los pedidos puntuales solo se muestran en el modo Asistencia
+  if (view.mode === "asist") {
+    renderAsistPts();
+    if (!map.hasLayer(asistLayer)) asistLayer.addTo(map);
+  } else if (map.hasLayer(asistLayer)) asistLayer.remove();
   if (view.pts && actualizarPuntos) {
     renderPuntos(current());
   }
@@ -608,7 +636,7 @@ function legendFull() {
       ? [["bad", ASIST_NIVEL.rojo + " o más pedidos"], ["mid", (ASIST_NIVEL.amarillo || 1) + " a " + (ASIST_NIVEL.rojo - 1) + " pedidos"], ["ok", "1 pedido"]]
       : [["bad", "60% o más"], ["mid", "30 a 59%"], ["ok", "Menos de 30%"]];
   const vacio = view.mode === "asist" ? "Sin pedidos" : "Menos de " + MIN + " reportes";
-  const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>${vacio}</div>${view.bar && view.mode !== "asist" ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
+  const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>${vacio}</div>${view.mode === "asist" ? `<div><i style="background:${ASIST_COL};border-radius:50%"></i>Pedido puntual</div>` : ""}${view.bar && view.mode !== "asist" ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
   const arb = typeof arbOn !== "undefined" && arbOn
     ? `<b${est ? ' style="margin-top:6px"' : ""}>Árboles caídos</b>${[[1, "En la vereda"], [2, "Ocupa un carril"], [3, "Corta el paso"], [4, "Sobre cables ⚡"]].map(([v, l]) => `<div><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</div>`).join("")}` : "";
   return est + arb;
@@ -629,7 +657,7 @@ function renderLegend() {
   const it = (bg, l) => `<span><i style="background:${bg}"></i>${l}</span>`;
   const est = view.bar || view.pts
     ? `<div class="l1">${t ? `<b>${esc(t)}</b>` : ""}${r.map(([c, l]) => it(COL[c], l)).join("")}</div>` +
-      `<div class="l2">${it(COL.nd, view.mode === "asist" ? "Sin pedidos" : "Pocos datos")}${view.bar && view.mode !== "asist" ? `<span><span class="fr">${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</span>` : ""}</div>`
+      `<div class="l2">${it(COL.nd, view.mode === "asist" ? "Sin pedidos" : "Pocos datos")}${view.mode === "asist" ? `<span><i style="background:${ASIST_COL};border-radius:50%"></i>Pedido puntual</span>` : ""}${view.bar && view.mode !== "asist" ? `<span><span class="fr">${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</span>` : ""}</div>`
     : "";
   const arb = typeof arbOn !== "undefined" && arbOn
     ? `<div class="l1"><b>Árboles</b>${[[1, "Vereda"], [2, "Carril"], [3, "Corta paso"], [4, "Cables"]].map(([v, l]) => `<span><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</span>`).join("")}</div>` : "";

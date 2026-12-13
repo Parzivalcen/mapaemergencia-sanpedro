@@ -58,6 +58,8 @@ window.CONFIG = {
   ],
   // Semáforo de pedidos: cuántos pedidos abiertos en un barrio lo pintan de rojo o amarillo.
   ASISTENCIA_NIVEL: { rojo: 5, amarillo: 2 },
+  // Color de cada pedido puntual en el mapa, distinto de los puntos de reporte (luz/agua/señal).
+  ASISTENCIA_COLOR: "#7c3aed",
 
   // Operadoras que se pueden elegir
   OPERADORAS: ["Tigo", "Personal", "Claro"],
