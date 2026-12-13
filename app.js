@@ -146,7 +146,10 @@ const Demo = {
   async loadCambios() { return computeCambios(this.all()); },
   async stats() {
     const all = this.all(), h = Date.now() - 3600e3;
-    return { reportes: all.length, vecinos: new Set(all.map((r) => r.device_id)).size, ultima_hora: all.filter((r) => new Date(r.created_at) > h).length, puntos: ls.get(this.pk, []).length };
+    const dev = new Map(); for (const r of all.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1))) { const d = dev.get(r.device_id) || {}; if (!r.luz && !d.corte) d.corte = r.created_at; d.last = r; dev.set(r.device_id, d); }
+    const per = [...dev.values()].filter((d) => d.corte);
+    const recup = { perdieron: per.length, actualizaron: per.filter((d) => d.last.created_at > d.corte).length, recuperaron: per.filter((d) => d.last.luz).length };
+    return { reportes: all.length, vecinos: dev.size, ultima_hora: all.filter((r) => new Date(r.created_at) > h).length, puntos: ls.get(this.pk, []).length, recup };
   }
 };
 
@@ -714,12 +717,13 @@ function resumenTexto() {
   const S = evoSeries().filter((x) => x.luz != null);
   let tend = "";
   if (S.length >= 4) { const d = Math.round((S[S.length - 1].luz - S[S.length - 4].luz) * 100); if (d) tend = ` · tendencia 3 h: ${d < 0 ? "▼" : "▲"} ${Math.abs(d)} puntos`; }
-  const vol = CAMBIOS.filter((c) => c.servicio === "luz" && c.cambio === "volvio" && Date.now() - new Date(c.created_at) < 3 * 3600e3).length;
+  const vol = CAMBIOS.filter((c) => c.servicio === "luz" && c.cambio === "volvio" && Date.now() - new Date(c.created_at) < PROG_H * 3600e3).length;
   const arbC = arbolCells(), arb = arbC.length, arbG = arbC.filter((c) => c.max >= 3).length;
   return [`🚦 Asunción · ${hh} h · ${fmt(n)} vecinos reportaron (${perShort()})`,
     `💡 Sin luz: ${pct(sinLuz)} de los vecinos${tend}`,
     `🚰 Sin agua: ${pct(sinAgua)}`,
-    vol ? `✅ A ${fmt(vol)} vecinos les volvió la luz en las últimas 3 h` : "",
+    vol ? `✅ A ${fmt(vol)} vecinos les volvió la luz en las últimas ${PROG_H} h` : "",
+    recupTxt(true) ? `💚 ${recupTxt(true)}` : "",
     crit.length ? `🔴 Más críticos: ${crit.join(", ")}` : "",
     arb ? `🌳 Árboles caídos en ${fmt(arb)} cuadras${arbG ? ` (${fmt(arbG)} cortan el paso o están sobre cables)` : ""}` : "",
     `Mirá y reportá: ${(C.SITIO_URL || location.origin).replace(/^https?:\/\//, "")}`].filter(Boolean).join("\n");
@@ -887,21 +891,41 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#shareRes")) compartirResumen();
 });
 
+// recuperación (parche 16): de los que reportaron sin luz y volvieron a actualizar, cuántos ya tienen luz
+const PROG_H = 6;
+function recupTxt(corto) {
+  const r = STATS && STATS.recup, hay = r && r.actualizaron >= 30 && r.recuperaron;
+  const p = hay ? r.recuperaron / r.actualizaron : 0, de10 = Math.round(p * 10);
+  const cuanto = de10 >= 1 ? `${de10} de cada 10` : `${Math.round(p * 100)}%`;
+  if (corto) return hay ? `${cuanto} vecinos que actualizaron su reporte ya recuperaron la luz (${fmt(r.recuperaron)} hogares)` : "";
+  // el pedido de actualizar va siempre: es lo que hace que el mapa se pinte de verde
+  return `<div class="rcp">${hay ? `<b>${cuanto}</b> vecinos que actualizaron su reporte ya recuperaron la luz<small>${fmt(r.recuperaron)} hogares en total. Si te volvió, actualizá: así tu barrio se pinta de verde.</small>` : `Si te volvió la luz, actualizá tu reporte: así tu barrio se pinta de verde.`}
+    <div class="cta"><button id="rcpYo">Actualizar mi reporte</button><button class="g" id="rcpVec">Pedir a vecinos que actualicen</button></div></div>`;
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("#rcpYo")) { closeSheets(); $("#openReport").click(); }
+  if (e.target.closest("#rcpVec")) {
+    const url = shareUrl || location.href, text = C.TEXTO_ACTUALIZAR || C.TEXTO_COMPARTIR || "";
+    if (navigator.share) { try { await navigator.share({ text, url }); return; } catch (err) { if (err && err.name === "AbortError") return; } }
+    window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank", "noopener");
+  }
+});
 function renderProgreso(cells) {
   const el = $("#prog"); if (!el) return;
-  const cut = Date.now() - view.hours * 3600e3;
+  const cut = Date.now() - PROG_H * 3600e3, per = `las últimas ${PROG_H} h`;
   const rec = CAMBIOS.filter((c) => new Date(c.created_at).getTime() >= cut);
   const n = (sv, cb) => rec.filter((c) => c.servicio === sv && c.cambio === cb).length;
   const arbVot = cells.filter((c) => c.levantado && c.ultLev >= cut).length;
   const luzV = n("luz", "volvio"), aguaV = n("agua", "volvio"), senV = n("senal", "mejoro"), arbL = n("arbol", "levantado") + arbVot, luzC = n("luz", "se_corto");
   if (!luzV && !aguaV && !senV && !arbL) {
-    el.innerHTML = `<b>Buenas noticias · ${perTxt()}</b><p class="pe">Todavía no hay cambios positivos en este período. Cuando vuelva la luz o el agua, actualizá tu reporte: así se ve el progreso.</p>`; return;
+    el.innerHTML = `<b>Buenas noticias</b>${recupTxt()}<p class="pe">En ${per} todavía no hay cambios positivos. Cuando vuelva la luz o el agua, actualizá tu reporte: así se ve el progreso.</p>`; return;
   }
   const net = {};
   for (const c of rec) if (c.servicio === "luz" && BY_ID[c.barrio_id]) net[c.barrio_id] = (net[c.barrio_id] || 0) + (c.cambio === "volvio" ? 1 : -1);
   const top = Object.entries(net).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const otros = [aguaV && `▲ ${fmt(aguaV)} el agua`, senV && `▲ ${fmt(senV)} la señal`, arbL && `${fmt(arbL)} árbol${arbL > 1 ? "es" : ""} levantado${arbL > 1 ? "s" : ""}`].filter(Boolean);
-  el.innerHTML = `<b>Buenas noticias · ${perTxt()}</b>
+  el.innerHTML = `<b>Buenas noticias</b>${recupTxt()}
+    <small class="bnp">En ${per}</small>
     <div class="bn"><span>▲ ${fmt(luzV)}</span> hogar${luzV === 1 ? "" : "es"} recuperaron la luz</div>
     ${otros.length ? `<div class="bn2">${otros.join(" · ")}</div>` : ""}
     ${top.length ? `<div class="ptop">Barrios que más mejoran: ${top.map(([id, v]) => `<button data-id="${esc(id)}">${esc(nomB(BY_ID[id]))} <b>+${v}</b></button>`).join("")}</div>` : ""}

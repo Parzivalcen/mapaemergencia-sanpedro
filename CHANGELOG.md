@@ -16,6 +16,15 @@ Este mapa también se hizo con ideas de la comunidad. Varias propuestas llegaron
 
 Y gracias a los miles de vecinos que reportaron y compartieron el link.
 
+## v2.3 · 13/12/2026
+Foco en la recuperación: en estas horas lo más útil es que cada vecino actualice cuando le vuelve la luz, para que el mapa se pinte de verde.
+- Resumen: "Buenas noticias" pasa arriba de todo, con una cifra nueva: de los vecinos que reportaron sin luz y después actualizaron, cuántos ya la recuperaron ("3 de cada 10").
+- Dos botones nuevos ahí mismo: "Actualizar mi reporte" y "Pedir a vecinos que actualicen" (WhatsApp o el menú de compartir del celular).
+- "Buenas noticias" cuenta siempre las últimas 6 h, sin importar el período elegido. El resumen para compartir también usa 6 h y suma la cifra de recuperación.
+- Informe en vivo: recuadro de recuperación, "Progreso" en las últimas 6 h (con el total de 24 h abajo) y "Servicios ahora", ciudades y operadoras con el último reporte de cada vecino en 12 h (antes 24 h). Se aclara que el % sin luz tiende a exagerar, porque quien sigue sin luz reporta más seguido.
+- Textos para compartir: piden reportar y también actualizar cuando vuelve la luz.
+- Base de datos: parche 16 (la cifra de recuperación se calcula junto con el informe, cada 5 minutos).
+
 ## v2.2 · 13/12/2026
 - Árboles: los votos "Sigue ahí" / "Ya lo levantaron" ahora sí se guardan. Por un error, desde la v2.1 fallaban sin avisar en el sitio real (arreglo de @mugiwarafx, #14).
 - Más rápido en celulares: los árboles se dibujan solo cerca de la zona visible (#15), el resumen y el buscador de barrios no reprocesan todos los reportes con cada letra (#16), la capa Puntos se dibuja en mosaicos en vez de un círculo por vecino (#17), y las calles se descargan solo cuando el mapa termina de moverse (#13).

@@ -58,7 +58,9 @@ window.CONFIG = {
     { fecha: "12/12", titulo: "Resumen renovado", texto: "Resumen renovado, más simple: el período a la vista, gráficos de luz, agua y señal, cifras por ciudad y los 5 barrios más críticos." }
   ],
 
-  TEXTO_COMPARTIR: "Reportá si tenés luz, agua y señal en tu barrio. Mapa colaborativo del Gran Asunción (iniciativa ciudadana):",
+  TEXTO_COMPARTIR: "Reportá si tenés luz, agua y señal en tu barrio, y actualizá cuando te vuelva: así el barrio se pinta de verde. Mapa colaborativo del Gran Asunción (iniciativa ciudadana):",
+  // para pedir a vecinos que actualicen (Resumen → Buenas noticias)
+  TEXTO_ACTUALIZAR: "¿Te volvió la luz? Entrá al mapa de emergencia y actualizá tu reporte: así tu barrio se pinta de verde y se ve dónde todavía falta.",
 
   // WhatsApp de la Municipalidad para árboles caídos (botón en Info: marca el lugar y abre WhatsApp con la ubicación)
   ARBOLES_WA: "595985853144",

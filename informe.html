@@ -27,6 +27,7 @@ main{max-width:720px;margin:0 auto;padding:12px 14px 40px}
 .upd{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:4px 0 14px;white-space:nowrap}.upd span:last-child{overflow:hidden;text-overflow:ellipsis}
 .dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;flex:none}.dot.off{background:var(--grey)}
 .lead{font-size:17px;font-weight:600;margin:0 0 14px;line-height:1.35}
+.rcp{margin:14px 0 18px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--ok) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--ok) 35%,var(--bg));font-size:15px;line-height:1.35}.rcp b{display:block;font-size:26px;color:var(--ok)}.rcp small{display:block;margin-top:3px;color:var(--mut);font-size:13px}
 h2{font-size:17px;margin:26px 0 4px}
 .sub{font-size:13.5px;color:var(--mut);margin:0 0 10px}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -82,7 +83,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
     <b>Cómo leer estos datos</b>
     <ul>
       <li>Son reportes anónimos de vecinos, sin verificar. Cada "vecino" es un celular o navegador. "Actualizaciones" son las veces que un vecino volvió a reportar, incluidos los "sigo igual", que mantienen al día el color del barrio. "Cambios de estado" son las actualizaciones en las que a un vecino le volvió o se le cortó la luz, el agua o la señal.</li>
-      <li>Luz, agua y señal: último reporte de cada vecino en las últimas 24 h. La evolución muestra el % de reportes de cada hora.</li>
+      <li>Luz, agua y señal: último reporte de cada vecino en las últimas 12 h. La evolución muestra el % de reportes de cada hora. Ojo: quien sigue sin luz vuelve a reportar más seguido que a quien ya le volvió, así que el % sin luz tiende a exagerar.</li><li>Recuperación: de los vecinos que reportaron sin luz y después actualizaron su reporte, cuántos dicen que ya les volvió. Progreso: cambios de las últimas 6 h.</li>
       <li>Árboles: la cifra principal cuenta zonas de ~100 m con un árbol reportado por 2 o más vecinos, o reportado por uno y confirmado por otro ("sigue ahí"). Sale del conteo cuando 2 vecinos confirman que ya lo levantaron. Los reportes sin depurar pueden repetir el mismo árbol y no se dan de baja solos cuando se levanta: solo si un vecino lo marca.</li>
     </ul>
     Se actualiza solo cada 5 minutos. Datos abiertos y código en <a id="repo" href="https://github.com/guidoboselli/mapaemergencia">GitHub</a>.
@@ -180,9 +181,16 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
       <div class="kpi"><b>${nf(Math.max(0, (D.reportes || 0) - (D.vecinos || 0)))}</b><span>actualizaciones</span>${CAMBIOS_TOT != null ? `<small class="kd">${nf(CAMBIOS_TOT)} con cambio de estado</small>` : ""}</div>
       <div class="kpi bad"><b>${pf(sinLuz, 1)}</b><span>sin luz</span></div>
       <div class="kpi"><b>${nf(arbTop)}</b><span>${CONF ? "árboles caídos confirmados" : "árboles caídos"}</span></div></div>`;
+    // recuperación (parche 16)
+    const RC = D.stats && D.stats.recup;
+    if (RC && RC.actualizaron >= 30 && RC.recuperaron) {
+      const p = RC.recuperaron / RC.actualizaron, d10 = Math.round(p * 10);
+      h += `<div class="rcp"><b>${d10 >= 1 ? d10 + " de cada 10" : pf(p * 100, 0)}</b>vecinos que actualizaron su reporte después del corte ya recuperaron la luz<small>${nf(RC.recuperaron)} hogares avisaron que les volvió, de ${nf(RC.actualizaron)} que actualizaron. Muchos a los que les volvió no actualizan, así que la cifra real probablemente es mayor.</small></div>`;
+    }
+    const VH = D.ventana_h || 24;
 
     // servicios
-    h += `<h2>Servicios ahora</h2><p class="sub">${nf(D.activos24)} vecinos con reporte en las últimas 24 h · verde: con servicio · rojo: sin servicio</p>`;
+    h += `<h2>Servicios ahora</h2><p class="sub">${nf(D.activos24)} vecinos con reporte en las últimas ${VH} h · verde: con servicio · rojo: sin servicio</p>`;
     for (const [k, t, rk] of [["luz", "Luz", "l"], ["agua", "Agua", "a"], ["senal", "Señal", "s"]]) {
       const v = D[k]; if (v == null) continue;
       h += `<div class="sb tap" data-rk="${rk}" role="button" tabindex="0" aria-expanded="${abierto === rk}"><span>${t}<span class="chev">${abierto === rk ? "▲" : "▼"}</span></span><div class="track"><i class="c" style="width:${v}%">${v >= 12 ? pf(v) : ""}</i><i class="s">${100 - v >= 12 ? pf(100 - v) : ""}</i></div></div>`;
@@ -191,9 +199,10 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
     h += `<p class="sub" style="margin:2px 0 0">Tocá una barra para ver el ranking de barrios.</p>`;
     // progreso: cambios positivos de las últimas 24 h
     if (CAMB && CAMB.length) {
-      const k = (sv, cb) => CAMB.filter((c) => c.servicio === sv && c.cambio === cb).length;
-      const luzV = k("luz", "volvio"), luzC = k("luz", "se_corto"), aguaV = k("agua", "volvio"), arbL = k("arbol", "levantado");
-      h += `<h2>Progreso · últimas 24 h</h2><p class="sub">Vecinos que actualizaron su reporte con buenas noticias</p>`;
+      const c6 = Date.now() - 6 * 3600e3;
+      const k = (sv, cb, d) => CAMB.filter((c) => c.servicio === sv && c.cambio === cb && (!d || Date.parse(c.created_at) >= c6)).length;
+      const luzV = k("luz", "volvio", 1), luzC = k("luz", "se_corto", 1), aguaV = k("agua", "volvio", 1), arbL = k("arbol", "levantado", 1);
+      h += `<h2>Progreso · últimas 6 h</h2><p class="sub">Vecinos que actualizaron su reporte con buenas noticias · en 24 h: ${nf(k("luz", "volvio"))} recuperaron la luz y ${nf(k("luz", "se_corto"))} la perdieron</p>`;
       h += `<div class="kpis k4"><div class="kpi ok"><b>▲ ${nf(luzV)}</b><span>recuperaron la luz</span></div><div class="kpi ok"><b>▲ ${nf(aguaV)}</b><span>recuperaron el agua</span></div><div class="kpi ok"><b>${nf(arbL)}</b><span>árboles levantados</span></div><div class="kpi"><b>▼ ${nf(luzC)}</b><span>volvieron a perder la luz</span></div></div>`;
       // por hora: verde hacia arriba (volvió), rojo hacia abajo (se cortó)
       const now = new Date(); now.setMinutes(0, 0, 0); const cols = [];
@@ -211,16 +220,16 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
         if (i % 4 === 0) g += `<text x="${x + bw / 2}" y="${H - 4}" text-anchor="middle">${c.h}h</text>`;
       });
       g += `<text x="2" y="${mid - 48}">▲</text><text x="2" y="${mid + 56}">▼</text>`;
-      h += `<p class="sub" style="margin-top:12px">Luz por hora: verde = volvió · rojo = se cortó</p><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cambios de luz por hora">${g}</svg>`;
+      h += `<p class="sub" style="margin-top:12px">Luz por hora, últimas 24 h: verde = volvió · rojo = se cortó</p><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cambios de luz por hora">${g}</svg>`;
       const net = {};
-      for (const c of CAMB) if (c.servicio === "luz" && NOMBRE[c.barrio_id]) net[c.barrio_id] = (net[c.barrio_id] || 0) + (c.cambio === "volvio" ? 1 : -1);
+      for (const c of CAMB) if (c.servicio === "luz" && NOMBRE[c.barrio_id] && Date.parse(c.created_at) >= c6) net[c.barrio_id] = (net[c.barrio_id] || 0) + (c.cambio === "volvio" ? 1 : -1);
       const top = Object.entries(net).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
       if (top.length) h += `<div class="rk" style="margin-top:8px"><h3>Barrios que más mejoran</h3><ol>${top.map(([id, v]) => `<li><span>${esc(NOMBRE[id])}</span><span><b style="color:var(--ok)">+${nf(v)}</b><small>hogares con luz</small></span></li>`).join("")}</ol></div>`;
     }
     // por ciudad (parche 14)
     const CI = (D.ciudades || []).filter((c) => c.n >= 3);
     if (CI.length > 1) {
-      h += `<h2>Por ciudad</h2><p class="sub">% de vecinos sin luz · último reporte de cada vecino en 24 h</p>`;
+      h += `<h2>Por ciudad</h2><p class="sub">% de vecinos sin luz · último reporte de cada vecino en ${VH} h</p>`;
       for (const c of CI) {
         const p = (c.luz0 / c.n) * 100, col = p >= 60 ? "var(--bad)" : p >= 30 ? "#f0b400" : "var(--ok)";
         h += `<div class="crow"><span class="cn">${esc(c.c)}<small>${nf(c.n)} vecinos · ${pf((c.agua0 / c.n) * 100, 0)} sin agua</small></span><span class="cb"><i style="width:${p}%;background:${col}"></i></span><b>${pf(p, 0)}</b></div>`;
@@ -230,7 +239,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
     const OPS = (D.operadoras || []).filter((o) => o.n >= 3);
     if (OPS.length) {
       const OC = C.OPERADORA_COLOR || {};
-      h += `<h2>Señal por operadora</h2><p class="sub">Último reporte de cada vecino en 24 h · verde: buena · amarillo: va y viene · rojo: sin señal</p>`;
+      h += `<h2>Señal por operadora</h2><p class="sub">Último reporte de cada vecino en ${VH} h · verde: buena · amarillo: va y viene · rojo: sin señal</p>`;
       for (const o of OPS) {
         const p = (x) => (x / o.n) * 100;
         h += `<div class="sb op"><span><i class="od" style="background:${esc(OC[o.op] || "var(--grey)")}"></i><span class="on">${esc(o.op)}<small>${nf(o.n)} vecinos</small></span></span><div class="track">`
@@ -340,7 +349,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
       serie.push({ h, n: base, luz: Math.min(60, 12 + (36 - i) * 0.6 + 3 * Math.sin(i * 0.7)), an: Math.round(base / 14), al: i < 10 ? Math.round(Math.random() * 3) : 0 });
       us.push({ h, p: Math.round(base * 2.2) });
     }
-    return { vecinos: 12566, reportes: 15025, actualizaron: 1627, pico_hora: { h: serie[10].h, n: 5214 }, activos24: 12566, luz: 28.1, agua: 75.5, senal: 58.9, luz_volvio: 84, recortes: 75,
+    return { vecinos: 12566, reportes: 15025, actualizaron: 1627, pico_hora: { h: serie[10].h, n: 5214 }, activos24: 4352, ventana_h: 12, stats: { recup: { perdieron: 29015, actualizaron: 8334, recuperaron: 2234 } }, luz: 28.1, agua: 75.5, senal: 58.9, luz_volvio: 84, recortes: 75,
       arboles: { reportados: 1096, levantados: 5, vigentes: 1090, cuadras: 985, n1: 396, n2: 145, n3: 163, n4: 386, fotos: 22 }, serie,
       uso: { desde: serie[0].h, personas: 18450, nuevas: 9100, volvieron: 7300, otro_dia: 2100, visitas: 41200, reportaron: 9800, ahora: 640, p24: 15200, pico: { n: 2140, t: serie[10].h.slice(0, 13) + ":40" }, serie: us },
       barrios: ids.slice(0, 40).map((id, i) => ({ id, n: 3 + (i * 7) % 60, l: 40 + (i * 13) % 60, a: (i * 11) % 50, s: (i * 17) % 70 })),

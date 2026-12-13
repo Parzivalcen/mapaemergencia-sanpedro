@@ -275,7 +275,7 @@ textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:1
     <h3>¡Gracias! Reporte enviado</h3>
     <p>Si algo cambia, actualizá tu estado: así el mapa sigue al día.</p>
     <div id="doneMine"></div>
-    <a class="btn ghost" id="waBtn" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-decoration:none">Invitar a vecinos a reportar</a>
+    <a class="btn ghost" id="waBtn" href="#" target="_blank" rel="noopener" style="width:100%;margin-top:8px;text-decoration:none">Pedir a vecinos que reporten o actualicen</a>
     <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
   </div>
 </section>
@@ -287,7 +287,7 @@ textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:1
 .stat span{font-size:12.5px;color:var(--mut)}
 .search{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:var(--bg);font-size:16px;margin-bottom:8px}
 .charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}.opline{grid-column:1/-1;font-size:13px;color:var(--mut);text-align:center;margin-top:-2px}.opline span{white-space:nowrap}.opline b{color:var(--ink)}
-.buenas{background:light-dark(#e8f6ee,#163324);border:1px solid light-dark(#bfe5cd,#245a3c)}.buenas>b{color:light-dark(#11663a,#7fd6a2)}.bn{font-size:15px;margin:6px 0 2px}.bn span{font-size:24px;font-weight:750;color:#1f9d55;margin-right:4px;font-variant-numeric:tabular-nums}.bn2{font-size:14px;color:light-dark(#11663a,#a8e6c0);font-weight:600;margin-bottom:4px}.buenas .ptop{margin-top:6px}.buenas .pcl{display:block;margin-top:6px}
+.buenas{background:light-dark(#e8f6ee,#163324);border:1px solid light-dark(#bfe5cd,#245a3c)}.buenas>b{color:light-dark(#11663a,#7fd6a2)}.bn{font-size:15px;margin:6px 0 2px}.bn span{font-size:24px;font-weight:750;color:#1f9d55;margin-right:4px;font-variant-numeric:tabular-nums}.bn2{font-size:14px;color:light-dark(#11663a,#a8e6c0);font-weight:600;margin-bottom:4px}.buenas .ptop{margin-top:6px}.rcp{margin:8px 0 10px;padding:10px 12px;border-radius:10px;background:light-dark(#fff,#0f2619);border:1px solid light-dark(#bfe5cd,#245a3c);font-size:14px;line-height:1.35}.rcp b{display:block;font-size:22px;font-weight:750;color:#1f9d55}.rcp small{display:block;margin-top:3px;color:var(--mut);font-size:12px}.rcp .cta{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.rcp .cta button{flex:1 1 140px;min-height:40px;border-radius:10px;font-size:14px;font-weight:650;border:1px solid #1f9d55;background:#1f9d55;color:#fff;padding:6px 10px}.rcp .cta button.g{background:transparent;color:light-dark(#11663a,#7fd6a2)}.bnp{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}.buenas .pcl{display:block;margin-top:6px}
 .perres{display:flex;align-items:center;gap:8px;margin:0 0 4px}.perres>span{font-size:13px;color:var(--mut);flex:none}
 .perchips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;background:var(--bg2);border-radius:10px;padding:3px;flex:1}.perchips::-webkit-scrollbar{display:none}
 .perchips button{flex:1 1 0;min-width:0;border:0;background:none;border-radius:8px;font-size:13.5px;padding:6px 2px;color:var(--ink);min-height:32px;white-space:nowrap}
@@ -373,12 +373,12 @@ textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:1
 <section class="sheet" id="sheetList" aria-labelledby="hList" role="dialog" aria-modal="true">
   <div class="grab"></div>
   <div class="sh"><h2 id="hList">Resumen</h2><a class="btn primary infhead" href="informe.html" target="_blank" rel="noopener">Ver informe en vivo</a><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="prog buenas" id="prog"></div>
   <div class="perres"><div class="perchips" id="perRes" role="group" aria-label="Período"></div></div>
   <p class="perexp" id="perExp"></p>
   <div class="novres" id="novRes" hidden></div>
   <div class="stats" id="stats"></div>
   <div class="charts" id="charts"></div>
-  <div class="prog buenas" id="prog"></div>
   <div class="ciud" id="ciud"></div>
   <h3 class="lh" id="rkH">Barrios más críticos</h3>
   <input class="search buscar" id="q" type="search" placeholder="Buscar mi barrio…" aria-label="Buscar barrio" autocomplete="off">
