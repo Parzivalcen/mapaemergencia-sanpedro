@@ -379,8 +379,72 @@ const layer = L.geoJSON(window.BARRIOS, {
   onEachFeature: (f, l) => l.on("click", (e) => openPopup(f, e.latlng))
 }).addTo(map);
 
-const ptsLayer = L.layerGroup();
-if (view.pts) ptsLayer.addTo(map);
+// Los puntos no son interactivos. Dibujarlos en teselas evita crear, mover y
+// borrar una capa de Leaflet por vecino. La capa de barrios sigue recibiendo los toques.
+const ptsLayer = L.gridLayer({ pane: "overlayPane", zIndex: 110, noWrap: true, keepBuffer: 1 });
+const escalaPt = L.Browser.retina ? 2 : 1;
+const iconosPt = new Map();
+let puntosMapa = [], zoomPuntos = null;
+const puntosPorTesela = new Map();
+function iconoPt(color) {
+  if (!iconosPt.has(color)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 10 * escalaPt;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(escalaPt, escalaPt);
+    ctx.arc(5, 5, 4, 0, 2 * Math.PI);
+    ctx.globalAlpha = 0.95; ctx.fillStyle = color; ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = "#fff"; ctx.stroke();
+    iconosPt.set(color, canvas);
+  }
+  return iconosPt.get(color);
+}
+// Indexar una vez por zoom. Al desplazar el mapa, cada tesela lee solo sus puntos.
+function indexarPuntos(z, size) {
+  zoomPuntos = z;
+  puntosPorTesela.clear();
+  const scale = map.getZoomScale(z, 0);
+  for (const p of puntosMapa) {
+    const px = Math.round(p.x * scale), py = Math.round(p.y * scale);
+    // Un círculo de radio 4 con borde blanco puede cruzar hasta cuatro teselas.
+    for (let x = Math.floor((px - 5) / size); x <= Math.floor((px + 4) / size); x++) {
+      for (let y = Math.floor((py - 5) / size); y <= Math.floor((py + 4) / size); y++) {
+        const key = x + ":" + y;
+        if (!puntosPorTesela.has(key)) puntosPorTesela.set(key, []);
+        puntosPorTesela.get(key).push(p);
+      }
+    }
+  }
+}
+ptsLayer.createTile = function ({ x, y, z }) {
+  const size = this.getTileSize().x;
+  if (zoomPuntos !== z) indexarPuntos(z, size);
+  const puntos = puntosPorTesela.get(x + ":" + y);
+  if (!puntos) return document.createElement("div");
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = size * escalaPt;
+  const ctx = tile.getContext("2d"), scale = map.getZoomScale(z, 0);
+  for (const p of puntos) {
+    const dx = Math.round(p.x * scale) - x * size, dy = Math.round(p.y * scale) - y * size;
+    ctx.drawImage(p.icon, (dx - 5) * escalaPt, (dy - 5) * escalaPt);
+  }
+  return tile;
+};
+function renderPuntos(all) {
+  puntosMapa = []; puntosPorTesela.clear(); zoomPuntos = null;
+  if (!view.pts) { ptsLayer.remove(); return; }
+  for (const r of all) {
+    if (view.mode === "senal" && view.op && r.operadora !== view.op) continue;
+    const bad = view.mode === "agua" ? !r.agua : view.mode === "senal" ? lvl(r) === 0 : !r.luz;
+    const mid = view.mode === "senal" && lvl(r) === 1;
+    // Mismo desplazamiento por vecino y orden de dibujo en todos los niveles de zoom.
+    const j = ((parseInt(String(r.device_id).slice(-4), 36) || 0) % 97 / 97 - 0.5) * 0.0008;
+    const p = map.project([r.lat + j, r.lng - j], 0);
+    puntosMapa.push({ x: p.x, y: p.y, icon: iconoPt(bad ? COL.bad : mid ? COL.mid : COL.ok) });
+  }
+  if (map.hasLayer(ptsLayer)) ptsLayer.redraw();
+  else ptsLayer.addTo(map);
+}
 
 function popupHtml(f) {
   const a = AGG[f.properties.id];
@@ -424,23 +488,13 @@ function frescura(a) {
   const h = (Date.now() - Date.parse(a.last)) / 3600e3;
   return h < 1 ? 0 : h < 3 ? 1 : 2;
 }
-function renderMap() {
+function renderMap(actualizarPuntos = true) {
   const fade = typeof arbOn !== "undefined" && arbOn ? 0.35 : 1;
   layer.setStyle((f) => view.bar
     ? { fillColor: colorFor(value(AGG[f.properties.id])), fillOpacity: (value(AGG[f.properties.id]) == null ? 0.25 : 0.68 * FRESCO[frescura(AGG[f.properties.id])]) * fade, opacity: 1 }
     : { fillOpacity: 0, opacity: 0.35 });
   renderLegend();
-  ptsLayer.clearLayers();
-  if (view.pts) {
-    for (const r of current()) {
-      const bad = view.mode === "luz" ? !r.luz : view.mode === "agua" ? !r.agua : view.mode === "senal" ? lvl(r) === 0 : !r.luz;
-      const mid = view.mode === "senal" && lvl(r) === 1;
-      if (view.mode === "senal" && view.op && r.operadora !== view.op) continue;
-      // pequeño desplazamiento para que no se tapen los puntos redondeados
-      const j = (parseInt(String(r.device_id).slice(-4), 36) || 0) % 97 / 97 - 0.5;
-      L.circleMarker([r.lat + j * 0.0008, r.lng - j * 0.0008], { radius: 4, weight: 1, color: "#fff", fillColor: bad ? COL.bad : mid ? COL.mid : COL.ok, fillOpacity: 0.95, interactive: false }).addTo(ptsLayer);
-    }
-  }
+  if (view.pts && actualizarPuntos) renderPuntos(current());
   if (popupB && popupFeat) { const h = popupHtml(popupFeat); if (h !== popupB.getContent()) popupB.setContent(h); }
 }
 // Leyenda: completa en pantallas anchas (compu) y compacta en celulares, donde el espacio vale más
@@ -761,7 +815,7 @@ function setArb(on) {
   arbOn = on; arbOn ? arbLayer.addTo(map) : arbLayer.remove();
   if (arbOn && !VARB.length) loadVotosArb();
   const ch = $("#arbChip"); if (ch) ch.setAttribute("aria-pressed", arbOn);
-  renderArboles(); renderArbRes(); renderMap(); saveCapas();
+  renderArboles(); renderArbRes(); renderMap(false); saveCapas();
 }
 function renderArbRes() {
   const el = $("#arbRes"); if (!el || !ARBOL_ON) { if (el) el.hidden = true; return; }
@@ -864,10 +918,10 @@ $("#ptsBtn").setAttribute("aria-pressed", view.pts);
 $("#barBtn").setAttribute("aria-pressed", view.bar);
 $("#ptsBtn").addEventListener("click", (e) => {
   view.pts = !view.pts; e.currentTarget.setAttribute("aria-pressed", view.pts);
-  view.pts ? ptsLayer.addTo(map) : ptsLayer.remove(); renderMap(); saveCapas();
+  renderPuntos(view.pts ? current() : []); renderLegend(); saveCapas();
 });
 $("#barBtn").addEventListener("click", (e) => {
-  view.bar = !view.bar; e.currentTarget.setAttribute("aria-pressed", view.bar); renderMap(); saveCapas();
+  view.bar = !view.bar; e.currentTarget.setAttribute("aria-pressed", view.bar); renderMap(false); saveCapas();
 });
 
 /* ---------- layout: separar el mapa de la barra superior ---------- */
