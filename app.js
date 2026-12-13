@@ -138,19 +138,6 @@ const Demo = {
   pk: "sb_demo_puntos", vk: "sb_demo_votos",
   async loadPuntos() { return { puntos: ls.get(this.pk, []), votos: ls.get(this.vk, []) }; },
   async insertPunto(p) { const row = { ...p, id: Date.now(), created_at: new Date().toISOString() }; ls.set(this.pk, [...ls.get(this.pk, []), row]); return row; },
-  // confirmaciones de árboles: "sigue ahí" / "ya lo levantaron" (idea de @oscarnortiz, PR #6)
-  async loadVotosArb() {
-    if (votosArbOff) return [];
-    const since = new Date(Date.now() - 48 * 3600e3).toISOString();
-    const { data, error } = await sb.from("arboles_votos").select("zona,sigue,device_id,created_at").gte("created_at", since).limit(20000);
-    if (error) { votosArbOff = true; return []; }
-    return data;
-  },
-  async insertVotoArb(v) {
-    const { error } = await sb.from("arboles_votos").insert(v);
-    if (error) throw new Error(/Ya marcaste|Esperá un minuto/.test(error.message || "") ? error.message.replace(/^.*?(Ya marcaste|Esperá un minuto)/, "$1") + "." : "No se pudo guardar. Probá de nuevo.");
-    return { ...v, created_at: new Date().toISOString() };
-  },
   async insertVoto(v) { const row = { ...v, id: Date.now(), created_at: new Date().toISOString() }; ls.set(this.vk, [...ls.get(this.vk, []), row]); return row; },
   async loadVotosArb() { return ls.get("sb_demo_arbv", []); },
   async insertVotoArb(v) { const row = { ...v, created_at: new Date().toISOString() }; ls.set("sb_demo_arbv", [...ls.get("sb_demo_arbv", []), row]); return row; },
@@ -219,6 +206,28 @@ const Supa = {
     if (error && error.code === "23514" && p.barrio_id && !/^00/.test(p.barrio_id)) ({ data, error } = await sb.from("puntos").insert({ ...p, barrio_id: null }).select().single());
     if (error) throw new Error(/minut/i.test(error.message) ? "Ya cargaste un punto hace poco. Esperá unos minutos." : "No se pudo publicar. Revisá tu conexión e intentá de nuevo.");
     return data;
+  },
+  // confirmaciones de árboles: "sigue ahí" / "ya lo levantaron" (idea de @oscarnortiz, PR #6)
+  async loadVotosArb() {
+    if (votosArbOff) return [];
+    const since = new Date(Date.now() - 48 * 3600e3).toISOString();
+    const out = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await sb.from("arboles_votos").select("zona,sigue,device_id,created_at")
+        .gte("created_at", since).order("created_at", { ascending: false }).range(from, from + 999);
+      if (error) {
+        if (error.code === "42P01" || error.code === "PGRST205") { votosArbOff = true; return []; }
+        throw error;
+      }
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  },
+  async insertVotoArb(v) {
+    const { error } = await sb.from("arboles_votos").insert(v);
+    if (error) throw new Error(/Ya marcaste|Esperá un minuto/.test(error.message || "") ? error.message.replace(/^.*?(Ya marcaste|Esperá un minuto)/, "$1") + "." : "No se pudo guardar. Probá de nuevo.");
+    return { ...v, created_at: new Date().toISOString() };
   },
   async insertVoto(v) {
     const { error } = await sb.from("puntos_votos").insert(v);
@@ -687,8 +696,21 @@ function arbolCells() {
   }
   return out;
 }
-let VARB = [];
-async function loadVotosArb() { try { VARB = (await store.loadVotosArb()) || []; renderArboles(); renderArbRes(); renderList(); } catch (e) { console.error(e); } }
+let VARB = [], votosArbBusy = false, votosArbAt = 0;
+async function loadVotosArb() {
+  if (votosArbBusy || Date.now() - votosArbAt < 5 * 60000) return;
+  votosArbBusy = true;
+  try {
+    const anteriores = VARB.length;
+    const votos = await store.loadVotosArb();
+    votosArbAt = Date.now();
+    if (!votos.length && !VARB.length) return;
+    // Conservar también los votos enviados mientras se descargaban los anteriores.
+    VARB = votos.concat(VARB.slice(anteriores));
+    renderArboles(); renderArbRes(); renderList();
+  } catch (e) { console.error(e); }
+  finally { votosArbBusy = false; }
+}
 const arbLayer = L.layerGroup();
 let arbOn = false;
 const TREE_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="6" r="5" fill="#2f7d32"/><rect x="7" y="9" width="2" height="6" rx="1" fill="#6d4c2f"/></svg>';
@@ -759,7 +781,7 @@ document.addEventListener("click", async (e) => {
 });
 function setArb(on) {
   arbOn = on; arbOn ? arbLayer.addTo(map) : arbLayer.remove();
-  if (arbOn && !VARB.length) loadVotosArb();
+  if (arbOn) loadVotosArb();
   const ch = $("#arbChip"); if (ch) ch.setAttribute("aria-pressed", arbOn);
   renderArboles(); renderArbRes(); renderMap(); saveCapas();
 }
