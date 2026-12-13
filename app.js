@@ -15,6 +15,9 @@ const opDot = (o) => `<i class="od" style="background:${OPC[o] || "#888"}"></i>`
 const DEMO = !(C.SUPABASE_URL && C.SUPABASE_ANON_KEY);
 // Ciudad del mapa: sale de ciudades.js (este fork cubre una sola ciudad).
 const CIUDAD = (window.CIUDADES && window.CIUDADES.features[0] && window.CIUDADES.features[0].properties.nombre) || "San Pedro de Ycuamandyyú";
+// Nombre del sitio para los textos que se comparten (sale de SITIO_URL, así al cambiar
+// de dominio no queda hardcodeado el viejo).
+const SITIO_TXT = (() => { try { return new URL(C.SITIO_URL || location.href).host.replace(/^www\./, ""); } catch { return CIUDAD; } })();
 // El área del mapa la definen los barrios de barrios.js (ver barrios.js / config.js).
 
 const COL = { ok: "#1f9d55", mid: "#f0b400", bad: "#d7263d", nd: "#9aa3ad" };
@@ -1450,7 +1453,7 @@ function textoMiReporte() {
   const f = m.barrio_id && BY_ID[m.barrio_id], L = lvl(m), d = new Date(m.created_at);
   const hh = d.toLocaleString("es-PY", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   return [
-    "📍 Mi reporte en mapaemergencia.org",
+    "📍 Mi reporte en " + SITIO_TXT,
     "Código: " + miCodigo() + " · " + hh,
     f ? nomB(f) : CIUDAD,
     "Luz: " + (m.luz ? "tengo" : "no tengo") + " · Agua: " + (m.agua ? "tengo" : "no tengo") + " · Señal: " + ["sin señal", "va y viene", "buena"][L] + (m.operadora ? " (" + m.operadora + ")" : ""),
@@ -1924,7 +1927,7 @@ function renderInfo() {
 renderInfo();
 const PICK_ARBOL = { sheet: "#sheetInfo", done: (c) => {
   const f = barrioAt(c.lat, c.lng);
-  const txt = `Hola, quiero reportar un árbol caído${f ? " en el barrio " + nomB(f) : ""}. Ubicación: https://maps.google.com/?q=${c.lat.toFixed(5)},${c.lng.toFixed(5)} (enviado desde mapaemergencia.org)`;
+  const txt = `Hola, quiero reportar un árbol caído${f ? " en el barrio " + nomB(f) : ""}. Ubicación: https://maps.google.com/?q=${c.lat.toFixed(5)},${c.lng.toFixed(5)} (enviado desde ${SITIO_TXT})`;
   const url = "https://wa.me/" + String(C.ARBOLES_WA).replace(/\D/g, "") + "?text=" + encodeURIComponent(txt);
   const w = window.open(url, "_blank", "noopener"); if (!w) location.href = url;
 } };
