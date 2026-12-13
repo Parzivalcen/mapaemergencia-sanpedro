@@ -58,7 +58,7 @@ window.CONFIG = {
     { fecha: "12/12", titulo: "Resumen renovado", texto: "Resumen renovado, más simple: el período a la vista, gráficos de luz, agua y señal, cifras por ciudad y los 5 barrios más críticos." }
   ],
 
-  TEXTO_COMPARTIR: "Reportá si tenés luz, agua y señal en tu barrio, y actualizá cuando te vuelva: así el barrio se pinta de verde. Mapa colaborativo del Gran Asunción (iniciativa ciudadana):",
+  TEXTO_COMPARTIR: "Reportá si tenés luz, agua y señal en tu barrio, y actualizá cuando te vuelva: así el barrio se pinta de verde. Mapa colaborativo de San Pedro de Ycuamandyyú (iniciativa ciudadana):",
   // para pedir a vecinos que actualicen (Resumen → Buenas noticias)
   TEXTO_ACTUALIZAR: "¿Te volvió la luz? Entrá al mapa de emergencia y actualizá tu reporte: así tu barrio se pinta de verde y se ve dónde todavía falta.",
 
@@ -79,11 +79,11 @@ window.CONFIG = {
     ]},
     { titulo: "Agua — ESSAP", items: [
       { nombre: "Reclamos por app o portal web", url: "https://www.essap.com.py", detalle: "essap.com.py" }
-    ]},
-    { titulo: "Municipalidad de Asunción", items: [
-      { nombre: "Atención ciudadana", wa: "595216273512", detalle: "WhatsApp 021 627 3512" },
-      { nombre: "Atención ciudadana (llamadas)", tel: "0216273211", detalle: "021 627 3211" },
-      { nombre: "Atención ciudadana (llamadas)", tel: "0216273510", detalle: "021 627 3510" }
     ]}
+    // TODO (fork San Pedro): cargar acá los teléfonos oficiales de la Municipalidad de
+    // San Pedro de Ycuamandyyú. Los de Asunción no aplican a este mapa.
+    // { titulo: "Municipalidad de San Pedro de Ycuamandyyú", items: [
+    //   { nombre: "Atención ciudadana", tel: "..." }
+    // ]}
   ]
 };

@@ -6,9 +6,9 @@
 <meta name="format-detection" content="telephone=no, address=no, email=no">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14181d">
-<title>Informe en vivo · Mapa de emergencia Gran Asunción</title>
-<meta name="description" content="Cifras en vivo del mapa ciudadano de emergencia del Gran Asunción: luz, agua, señal, árboles caídos y uso del sitio, con su evolución.">
-<meta property="og:title" content="Informe en vivo · Mapa de emergencia Asunción">
+<title>Informe en vivo · Mapa de emergencia San Pedro de Ycuamandyyú</title>
+<meta name="description" content="Cifras en vivo del mapa ciudadano de emergencia de San Pedro de Ycuamandyyú: luz, agua, señal, árboles caídos y uso del sitio, con su evolución.">
+<meta property="og:title" content="Informe en vivo · Mapa de emergencia San Pedro de Ycuamandyyú">
 <meta property="og:description" content="Luz, agua, señal y árboles caídos según los vecinos. Se actualiza solo.">
 <meta property="og:image" content="https://mapaemergencia.org/og.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -71,7 +71,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
 </head>
 <body>
 <header>
-  <h1>Informe en vivo · Gran Asunción</h1>
+  <h1>Informe en vivo · San Pedro de Ycuamandyyú</h1>
   <p>Iniciativa ciudadana · <a href="./">Ver el mapa</a></p>
 </header>
 <main>
@@ -103,7 +103,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // "2026-12-11T16:00" (hora de Paraguay) → partes
   const hp = (h) => { const m = /(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(h || ""); return m ? { d: m[3] + "/" + m[2], h: +m[4], mi: m[5], k: m[0] } : null; };
-  const NOMBRE = {}; try { for (const f of window.BARRIOS.features) NOMBRE[f.properties.id] = f.properties.nombre + (f.properties.ciudad && f.properties.ciudad !== "Asunción" ? " · " + f.properties.ciudad : ""); } catch (e) {}
+  const NOMBRE = {}; const CIUDAD = (window.BARRIOS && window.BARRIOS.features[0] && window.BARRIOS.features[0].properties.ciudad) || "San Pedro de Ycuamandyyú"; try { for (const f of window.BARRIOS.features) NOMBRE[f.properties.id] = f.properties.nombre + (f.properties.ciudad && f.properties.ciudad !== CIUDAD ? " · " + f.properties.ciudad : ""); } catch (e) {}
   let abierto = null; // ranking desplegado
   function ranking(D, k) {
     if (k === "arb") {
@@ -325,7 +325,7 @@ footer{font-size:12.5px;color:var(--mut);text-align:center;padding:10px 14px 24p
   $("#share").addEventListener("click", async () => {
     const url = location.href.split("#")[0];
     const D = last || {}, A = D.arboles || {};
-    const t = `Informe en vivo del mapa de emergencia del Gran Asunción: ${nf(D.vecinos)} vecinos reportaron${D.luz != null ? `, ${pf(100 - D.luz, 0)} sigue sin luz` : ""}${A.vigentes != null ? ` y hay ${nf(A.vigentes)} árboles caídos` : ""}.`;
+    const t = `Informe en vivo del mapa de emergencia de San Pedro de Ycuamandyyú: ${nf(D.vecinos)} vecinos reportaron${D.luz != null ? `, ${pf(100 - D.luz, 0)} sigue sin luz` : ""}${A.vigentes != null ? ` y hay ${nf(A.vigentes)} árboles caídos` : ""}.`;
     if (navigator.share) { try { await navigator.share({ title: document.title, text: t, url }); } catch (e) {} }
     else location.href = "https://wa.me/?text=" + encodeURIComponent(t + " " + url);
   });

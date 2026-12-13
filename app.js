@@ -13,7 +13,9 @@ const ARB = ["No hay", "En la vereda", "Ocupa un carril", "Corta todo el paso", 
 const ARB_COL = ["#9aa3ad", "#1f9d55", "#f0b400", "#d7263d", "#d7263d"];
 const opDot = (o) => `<i class="od" style="background:${OPC[o] || "#888"}"></i>`;
 const DEMO = !(C.SUPABASE_URL && C.SUPABASE_ANON_KEY);
-const BBOX = { s: -25.60, n: -25.05, w: -57.85, e: -57.35 }; // Gran Asunción
+// Ciudad del mapa: sale de ciudades.js (este fork cubre una sola ciudad).
+const CIUDAD = (window.CIUDADES && window.CIUDADES.features[0] && window.CIUDADES.features[0].properties.nombre) || "San Pedro de Ycuamandyyú";
+const BBOX = { s: -24.1214, n: -24.0563, w: -57.1142, e: -57.0434 }; // casco urbano de San Pedro de Ycuamandyyú (+2 km)
 const COL = { ok: "#1f9d55", mid: "#f0b400", bad: "#d7263d", nd: "#9aa3ad" };
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -57,8 +59,8 @@ for (const f of FEATS) {
   f._polys = polys; f._bb = [w, s, e, n];
   BY_ID[f.properties.id] = f;
 }
-// "San Vicente · Lambaré" (Asunción sin sufijo)
-const nomB = (f) => f ? f.properties.nombre + (f.properties.ciudad && f.properties.ciudad !== "Asunción" ? " · " + f.properties.ciudad : "") : "";
+// "San Vicente · Lambaré" (la ciudad principal del mapa va sin sufijo)
+const nomB = (f) => f ? f.properties.nombre + (f.properties.ciudad && f.properties.ciudad !== CIUDAD ? " · " + f.properties.ciudad : "") : "";
 function inRing(x, y, r) {
   let inside = false;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
@@ -367,7 +369,7 @@ function value(a) {
 const colorFor = (v) => (v == null ? COL.nd : v >= 0.6 ? COL.bad : v >= 0.3 ? COL.mid : COL.ok);
 
 /* ---------- mapa ---------- */
-const map = L.map("map", { zoomControl: false, preferCanvas: true, attributionControl: true }).setView([-25.31, -57.56], 12);
+const map = L.map("map", { zoomControl: false, preferCanvas: true, attributionControl: true }).setView([-24.0888, -57.0788], 14);
 const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 // Fondo de calles: OpenStreetMap (libre, sin clave). Si falla, pasa solo a OSM Humanitario.
 const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Barrios: INE 2022';
@@ -567,7 +569,7 @@ function renderCiudades(all) {
   const el = $("#ciud"); if (!el) return;
   const by = {};
   for (const f of FEATS) {
-    const c = f.properties.ciudad || "Asunción", a = AGG[f.properties.id]; if (!a) continue;
+    const c = f.properties.ciudad || CIUDAD, a = AGG[f.properties.id]; if (!a) continue;
     const o = by[c] || (by[c] = { c, n: 0, luz0: 0, agua0: 0, sen0: 0, sen1: 0 });
     o.n += a.n; o.luz0 += a.luz0; o.agua0 += a.agua0; o.sen0 += a.sen0; o.sen1 += a.sen1;
   }
@@ -719,7 +721,7 @@ function resumenTexto() {
   if (S.length >= 4) { const d = Math.round((S[S.length - 1].luz - S[S.length - 4].luz) * 100); if (d) tend = ` · tendencia 3 h: ${d < 0 ? "▼" : "▲"} ${Math.abs(d)} puntos`; }
   const vol = CAMBIOS.filter((c) => c.servicio === "luz" && c.cambio === "volvio" && Date.now() - new Date(c.created_at) < PROG_H * 3600e3).length;
   const arbC = arbolCells(), arb = arbC.length, arbG = arbC.filter((c) => c.max >= 3).length;
-  return [`🚦 Asunción · ${hh} h · ${fmt(n)} vecinos reportaron (${perShort()})`,
+  return [`🚦 ${CIUDAD} · ${hh} h · ${fmt(n)} vecinos reportaron (${perShort()})`,
     `💡 Sin luz: ${pct(sinLuz)} de los vecinos${tend}`,
     `🚰 Sin agua: ${pct(sinAgua)}`,
     vol ? `✅ A ${fmt(vol)} vecinos les volvió la luz en las últimas ${PROG_H} h` : "",
@@ -839,8 +841,8 @@ function renderArboles() {
         ? `<div class="arb-m lev">${TREE_SVG}<i class="chk">✓</i></div>`
         : `<div class="arb-m" style="border-color:${ARB_COL[c.max]}">${TREE_SVG}${c.max === 4 ? `<i class="bolt">${BOLT_SVG}</i>` : ""}${c.n > 1 ? `<b>${c.n}</b>` : ""}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) })
       .bindPopup(c.levantado
-        ? `<div class="pp"><h3 style="color:#1f9d55">✓ Árbol levantado</h3><div class="m">${f ? esc(nomB(f)) : "Gran Asunción"}</div><div>${c.lev} vecinos confirmaron que ya no está. ¡Buena noticia!</div>${votos}${yv ? "" : `<div class="arbv"><button data-av="1" data-z="${esc(c.k)}">Sigue ahí</button></div>`}</div>`
-        : `<div class="pp"><h3>Árbol caído · <span style="color:${ARB_COL[c.max]}">${esc(ARB[c.max].toLowerCase())}</span></h3><div class="m">${f ? esc(nomB(f)) : "Gran Asunción"} · último reporte ${ago(c.last)}</div>
+        ? `<div class="pp"><h3 style="color:#1f9d55">✓ Árbol levantado</h3><div class="m">${f ? esc(nomB(f)) : CIUDAD}</div><div>${c.lev} vecinos confirmaron que ya no está. ¡Buena noticia!</div>${votos}${yv ? "" : `<div class="arbv"><button data-av="1" data-z="${esc(c.k)}">Sigue ahí</button></div>`}</div>`
+        : `<div class="pp"><h3>Árbol caído · <span style="color:${ARB_COL[c.max]}">${esc(ARB[c.max].toLowerCase())}</span></h3><div class="m">${f ? esc(nomB(f)) : CIUDAD} · último reporte ${ago(c.last)}</div>
         <div>Reportado por ${c.n} vecino${c.n > 1 ? "s" : ""}: ${esc(det)}.</div>${votos}${botones}
         ${fotos ? `<div class="pfotos">${fotos}</div>` : ""}
         <div class="m" style="margin-top:6px">${c.exacto ? "Ubicación marcada por un vecino." : "Ubicación aproximada (cuadra)."}</div></div>`, { maxWidth: 280, autoPanPaddingTopLeft: [10, TOPPAD] }).addTo(arbLayer);
@@ -1129,7 +1131,7 @@ function endPick() {
 map.on("move", updatePinTxt);
 $("#pinOk").addEventListener("click", () => {
   const c = pinLatLng();
-  if (c.lat < BBOX.s || c.lat > BBOX.n || c.lng < BBOX.w || c.lng > BBOX.e) { $("#pinTxt").textContent = "Ese punto está fuera de Gran Asunción. Mové el mapa."; return; }
+  if (c.lat < BBOX.s || c.lat > BBOX.n || c.lng < BBOX.w || c.lng > BBOX.e) { $("#pinTxt").textContent = "Ese punto está fuera de " + CIUDAD + ". Mové el mapa."; return; }
   const t = pickTarget; endPick(); t.done(c);
 });
 $("#pinCancel").addEventListener("click", endPick);
@@ -1281,7 +1283,7 @@ function textoMiReporte() {
   return [
     "📍 Mi reporte en mapaemergencia.org",
     "Código: " + miCodigo() + " · " + hh,
-    f ? nomB(f) : "Gran Asunción",
+    f ? nomB(f) : CIUDAD,
     "Luz: " + (m.luz ? "tengo" : "no tengo") + " · Agua: " + (m.agua ? "tengo" : "no tengo") + " · Señal: " + ["sin señal", "va y viene", "buena"][L] + (m.operadora ? " (" + m.operadora + ")" : ""),
     ...(ARBOL_ON && m.arbol > 0 ? ["Árbol caído: " + ARB[m.arbol].toLowerCase()] : []),
     "Ubicación aproximada: https://maps.google.com/?q=" + m.lat + "," + m.lng,
@@ -1510,7 +1512,7 @@ function puntoPopup(p) {
   const st = pState(p), f = BY_ID[p.barrio_id];
   return `<div class="pp"><h3>${esc(p.nombre)}</h3>
     ${p.es_responsable ? '<div class="by">Publicado por el propio lugar</div>' : ""}
-    <div class="m">${f ? esc(nomB(f)) : "Gran Asunción"} · <span class="st ${st.k}">${esc(st.txt)}</span></div>
+    <div class="m">${f ? esc(nomB(f)) : CIUDAD} · <span class="st ${st.k}">${esc(st.txt)}</span></div>
     <div class="tchips">${(p.tipos || []).map((k) => `<span class="tchip">${ico(k, 13, "#1e3a8a")}${esc((TK[k] || TK.otro).t)}</span>`).join("")}</div>
     ${p.detalle ? `<div style="margin-top:4px">${esc(p.detalle)}</div>` : ""}
     <div class="acts">${contactLink(p.contacto)}
@@ -1619,7 +1621,7 @@ const PICK_PUNTO = { sheet: "#sheetPunto", done: (c) => { pt.lat = c.lat; pt.lng
 function paintPtLoc() {
   if (pt.lat == null) { $("#ptLocTxt").textContent = "Marcá dónde está el lugar"; $("#ptLoc").style.outline = "none"; return; }
   const f = barrioAt(pt.lat, pt.lng);
-  $("#ptLocTxt").innerHTML = (f ? "Barrio <b>" + esc(nomB(f)) + "</b>" : "Gran Asunción") + "<small>Ubicación marcada. Podés cambiarla.</small>";
+  $("#ptLocTxt").innerHTML = (f ? "Barrio <b>" + esc(nomB(f)) + "</b>" : CIUDAD) + "<small>Ubicación marcada. Podés cambiarla.</small>";
   $("#ptLoc").style.outline = "2px solid " + COL.ok;
 }
 $("#openAddPunto").addEventListener("click", () => {
@@ -1720,7 +1722,7 @@ function save(name, text, type) {
 const stamp = () => localIso(new Date().toISOString()).replace(/[: ]/g, "-").slice(0, 16);
 function reportRow(r) {
   const f = BY_ID[r.barrio_id];
-  return { fecha_hora: localIso(r.created_at), barrio_codigo: r.barrio_id || "", ciudad: f ? f.properties.ciudad || "Asunción" : "", barrio: f ? f.properties.nombre : "Fuera de las ciudades del mapa",
+  return { fecha_hora: localIso(r.created_at), barrio_codigo: r.barrio_id || "", ciudad: f ? f.properties.ciudad || CIUDAD : "", barrio: f ? f.properties.nombre : "Fuera de las ciudades del mapa",
     lat: r.lat, lng: r.lng, luz: yn(r.luz), arbol_caido: r.arbol == null ? "" : (ARB[r.arbol] || "").toLowerCase(), foto_arbol: r.foto ? fotoUrl(r.foto) : "", situacion_luz: r.luz ? "con luz" : r.recorte ? "volvió y se cortó otra vez" : r.sin_luz_desde ? "sin luz desde el corte general" : "sin luz",
     horas_sin_luz: r.sin_luz_desde && !r.luz ? Math.max(0, Math.round((new Date(r.created_at) - new Date(r.sin_luz_desde)) / 3.6e6)) : "", agua: yn(r.agua), senal: LVL[lvl(r)], operadora: r.operadora || "", reportante: pseudo(r.device_id) };
 }
@@ -1728,7 +1730,7 @@ function barrioRow(f) {
   const a = AGG[f.properties.id], v = value(a), p = f.properties;
   const o = {};
   for (const op of OPS) { const x = a.ops[op], k = op.toLowerCase(); o[k + "_buena"] = x ? x.l[2] : 0; o[k + "_va_y_viene"] = x ? x.l[1] : 0; o[k + "_sin_senal"] = x ? x.l[0] : 0; }
-  return { barrio_codigo: p.id, ciudad: p.ciudad || "Asunción", barrio: p.nombre, poblacion_2022: p.pob ?? "", viviendas_2022: p.viv ?? "", reportes: a.n,
+  return { barrio_codigo: p.id, ciudad: p.ciudad || CIUDAD, barrio: p.nombre, poblacion_2022: p.pob ?? "", viviendas_2022: p.viv ?? "", reportes: a.n,
     pct_sin_luz: a.n ? Math.round((a.luz0 / a.n) * 100) : "", sin_luz_desde_el_corte: a.desdeCorte, volvio_y_se_corto: a.rec, pct_sin_agua: a.n ? Math.round((a.agua0 / a.n) * 100) : "",
     pct_sin_senal: a.n ? Math.round((a.sen0 / a.n) * 100) : "", pct_senal_va_y_viene: a.n ? Math.round((a.sen1 / a.n) * 100) : "", indice_critico: a.n ? Math.round(a.crit * 100) : "",
     estado: a.n < MIN ? "sin datos suficientes" : a.crit >= 0.6 ? "rojo" : a.crit >= 0.3 ? "amarillo" : "verde",
