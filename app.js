@@ -334,7 +334,11 @@ function aggregate() {
     if (!r.agua) a.agua0++;
     const L = lvl(r);
     if (L === 0) a.sen0++; else if (L === 1) a.sen1++;
-    if (r.operadora) { const o = a.ops[r.operadora] || (a.ops[r.operadora] = { n: 0, l: [0, 0, 0] }); o.n++; o.l[L]++; }
+    if (r.operadora) {
+      const o = a.ops[r.operadora] || (a.ops[r.operadora] = { n: 0, l: [0, 0, 0], last: null });
+      o.n++; o.l[L]++;
+      if (!o.last || r.created_at > o.last) o.last = r.created_at;
+    }
     if (!a.last || r.created_at > a.last) a.last = r.created_at;
     if (r.nota) a.notes.push(r);
   }
@@ -407,7 +411,7 @@ function popupHtml(f) {
   const hrow = crow + (a.hmed != null ? `<tr><td>Sin luz desde el corte</td><td>${a.hrs.length} vecinos</td></tr>` : "") +
     (a.rec ? `<tr><td>Volvió y se cortó otra vez</td><td>${a.rec} vecino${a.rec > 1 ? "s" : ""}</td></tr>` : "");
   return `<div class="pp"><h3>${esc(nomB(f))}</h3>
-    <div class="m">${a.n ? a.n + " reporte" + (a.n > 1 ? "s" : "") + " · último " + ago(a.last) : "Sin reportes en " + perTxt()}${a.n && a.n < MIN ? " · pocos datos todavía" : ""}${a.n && frescura(a) === 2 ? " · color tenue: sin reportes nuevos hace más de 3 h" : ""}</div>
+    <div class="m">${a.n ? a.n + " reporte" + (a.n > 1 ? "s" : "") + " · último " + ago(a.last) : "Sin reportes en " + perTxt()}${a.n && a.n < MIN ? " · pocos datos todavía" : ""}${value(a) != null && frescura(a) === 2 ? " · color tenue: sin reportes en este filtro hace más de 3 h" : ""}</div>
     ${a.n ? `<table>${rows.map(([t, x, n]) => `<tr><td>${t}</td><td>${pct(x / n)} (${x}/${n})</td></tr>`).join("")}${hrow}${opRows}</table>` : ""}
   </div>`;
 }
@@ -429,8 +433,9 @@ map.on("popupclose", (e) => { if (e.popup === popupB) { popupFeat = null; popupB
 // No cambia ningún porcentaje: solo la intensidad. Fuerte: última hora · medio: 1 a 3 h · tenue: más de 3 h.
 const FRESCO = [1, 0.62, 0.36];
 function frescura(a) {
-  if (!a || !a.last) return 0;
-  const h = (Date.now() - Date.parse(a.last)) / 3600e3;
+  const last = view.mode === "senal" && view.op ? a?.ops[view.op]?.last : a?.last;
+  if (!last) return 0;
+  const h = (Date.now() - Date.parse(last)) / 3600e3;
   return h < 1 ? 0 : h < 3 ? 1 : 2;
 }
 function renderMap() {
