@@ -725,23 +725,31 @@ const fotoUrl = (p) => (DEMO ? DEMO_FOTOS[p] || "" : /^[0-9a-z/_.-]+$/.test(p ||
 const ARB_MK = {};
 // Con el mapa alejado (zoom < 15) los árboles cercanos se agrupan en una burbuja con la cantidad
 // y el color del más grave; al tocarla, el mapa se acerca. Menos marcadores = mapa más fluido.
-const ARB_ZOOM = 15, ARB_POS = {};
+const ARB_ZOOM = 15;
+let ARB_POS = {}, limiteArb = null, zoomArb = null;
 function renderArboles() {
+  const abierto = Object.keys(ARB_MK).find((k) => ARB_MK[k].isPopupOpen());
   arbLayer.clearLayers(); for (const k in ARB_MK) delete ARB_MK[k];
+  ARB_POS = {};
   if (!arbOn) return;
+  // Dejar un margen para arrastrar sin crear miles de marcadores fuera de pantalla.
+  limiteArb = map.getBounds().pad(0.4);
+  zoomArb = map.getZoom();
   const yaVote = ls.get("sb_varb", {});
   const todas = arbolCells().filter((c) => !(c.levantado && !c.levReciente)); // levantado hace más de 24 h: no se muestra
   for (const c of todas) ARB_POS[c.k] = [c.lat, c.lng];
-  let cells = todas;
-  if (map.getZoom() < ARB_ZOOM) {
-    const z = map.getZoom(), G = 56, grupos = new Map();
+  const cells = [];
+  if (zoomArb >= ARB_ZOOM) {
+    for (const c of todas) if (limiteArb.contains(ARB_POS[c.k])) cells.push(c);
+  } else {
+    const z = zoomArb, G = 56, grupos = new Map();
     for (const c of todas) {
       if (c.levantado) continue; // los levantados se ven solo de cerca
       const pt = map.project([c.lat, c.lng], z), key = Math.floor(pt.x / G) + ":" + Math.floor(pt.y / G);
       (grupos.get(key) || grupos.set(key, []).get(key)).push(c);
     }
-    cells = [];
     for (const g of grupos.values()) {
+      if (!g.some((c) => limiteArb.contains(ARB_POS[c.k]))) continue;
       if (g.length === 1) { cells.push(g[0]); continue; }
       const max = Math.max(...g.map((c) => c.max)), sz = g.length < 10 ? 34 : g.length < 100 ? 42 : 50;
       const lat = g.reduce((a, c) => a + c.lat, 0) / g.length, lng = g.reduce((a, c) => a + c.lng, 0) / g.length;
@@ -768,6 +776,7 @@ function renderArboles() {
         ${fotos ? `<div class="pfotos">${fotos}</div>` : ""}
         <div class="m" style="margin-top:6px">${c.exacto ? "Ubicación marcada por un vecino." : "Ubicación aproximada (cuadra)."}</div></div>`, { maxWidth: 280, autoPanPaddingTopLeft: [10, TOPPAD] }).addTo(arbLayer);
   }
+  if (abierto && ARB_MK[abierto] && map.getBounds().contains(ARB_POS[abierto])) ARB_MK[abierto].openPopup();
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-av]"); if (!b) return;
@@ -1760,7 +1769,9 @@ if (window.CIUDADES) {
   const huecos = window.CIUDADES.features.map((f) => f.geometry.coordinates[0].map(([x, y]) => [y, x]));
   L.polygon([mundo, ...huecos], { pane: "mascara", stroke: false, fillColor: "#0b1016", fillOpacity: 0.25, interactive: false }).addTo(map);
 }
-map.on("zoomend", () => { if (arbOn) renderArboles(); });
+map.on("moveend", () => {
+  if (arbOn && (zoomArb !== map.getZoom() || !limiteArb.contains(map.getBounds()))) renderArboles();
+});
 const ciudLayer = L.geoJSON(window.CIUDADES || { type: "FeatureCollection", features: [] }, {
   style: { color: "#1b1f24", weight: 2.2, opacity: 0.55, fill: false }, interactive: false,
 }).addTo(map);
