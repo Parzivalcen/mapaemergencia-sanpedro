@@ -24,12 +24,18 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const pct = (x) => Math.round(x * 100) + "%";
 const lvl = (r) => (r.senal_nivel != null ? r.senal_nivel : r.senal ? 2 : 0); // 0 sin · 1 va y viene · 2 buena
 const LVL = ["sin señal", "va y viene", "buena"];
-// Sin fecha de corte general: esta app arranca de cero, así que solo se pregunta
-// si el corte es el mismo de siempre o si la luz volvió y se cortó otra vez.
+// Sin fecha de corte general: cada vecino indica desde cuándo está sin luz, con el
+// calendario del formulario. Queda la marca de "volvió y se cortó otra vez".
 const DESDE = [
-  { k: "sigue", t: "Sigue sin luz desde el principio" },
   { k: "recorte", t: "Volvió y se cortó otra vez" }
 ];
+// "2026-12-10" -> ISO a mediodía local, así el cambio de día por zona horaria no corre la fecha
+function fechaLocalIso(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0).toISOString() : null;
+}
+// ISO -> "2026-12-10" en hora local, para precargar el calendario
+const isoDia = (iso) => { const d = new Date(iso), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const hoursSince = (iso) => (Date.now() - new Date(iso).getTime()) / 3.6e6;
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -616,7 +622,7 @@ function popupHtml(f) {
   const ab = ARBOL_ON ? arbolPorBarrio()[f.properties.id] : null;
   const arow = ab ? `<tr><td>Árboles confirmados</td><td>${ab.cuadras} punto${ab.cuadras > 1 ? "s" : ""}${ab.graves ? ` · <span style="color:#d7263d">${ab.graves} urgente${ab.graves > 1 ? "s" : ""}</span>` : ""}</td></tr>` : "";
   const crow = arow + (v1 || v0 ? `<tr><td>Cambios de luz (${perShort()})</td><td><span style="color:#1f9d55">▲ ${v1} volvió</span> · <span style="color:#d7263d">▼ ${v0} se cortó</span></td></tr>` : "");
-  const hrow = crow + (a.desdeCorte ? `<tr><td>Sin luz desde el corte</td><td>${a.desdeCorte} vecinos</td></tr>` : "") +
+  const hrow = crow + (a.desdeCorte ? `<tr><td>Avisaron desde cuándo</td><td>${a.desdeCorte} vecinos</td></tr>` : "") +
     (a.rec ? `<tr><td>Volvió y se cortó otra vez</td><td>${a.rec} vecino${a.rec > 1 ? "s" : ""}</td></tr>` : "");
   return `<div class="pp"><h3>${esc(nomB(f))}</h3>
     <div class="m">${a.n ? a.n + " reporte" + (a.n > 1 ? "s" : "") + " · último " + ago(a.last) : "Sin reportes en " + perTxt()}${a.n && a.n < MIN ? " · pocos datos todavía" : ""}${value(a) != null && frescura(a) === 2 ? " · color tenue: sin reportes en este filtro hace más de 3 h" : ""}</div>
@@ -1197,16 +1203,18 @@ if (UBIC_ON) { const sp = document.querySelector("#qArbol > span"); if (sp) sp.t
 if (ARBOL_ON) { document.getElementById("ptsBtn").insertAdjacentHTML("afterend", '<button class="capa" id="arbChip" aria-pressed="false">Árboles</button>'); }
 if (ARBOL_ON && CAPAS.arb === true) setTimeout(() => setArb(true), 0);
 if (!ARBOL_ON) { const q = document.getElementById("qArbol"); if (q) q.remove(); const d = document.querySelector('[data-dl="arboles-csv"]'); if (d) d.remove(); }
-const form = { lat: null, lng: null, barrio: null, luz: null, agua: null, nivel: null, operadora: null, desde: null, arbol: null, aLat: null, aLng: null };
+const form = { lat: null, lng: null, barrio: null, luz: null, agua: null, nivel: null, operadora: null, desde: null, desdeFecha: "", arbol: null, aLat: null, aLng: null };
 $("#desdeSel").innerHTML = DESDE.map((d) => `<button data-d="${d.k}" aria-pressed="false">${esc(d.t)}</button>`).join("");
 $("#desdeSel").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; form.desde = form.desde === b.dataset.d ? null : b.dataset.d; paintForm(); });
+$("#desdeFecha").addEventListener("change", (e) => { form.desdeFecha = e.target.value || ""; paintForm(); });
 $("#opsel").innerHTML = OPS.map((o) => `<button data-o="${esc(o)}" aria-pressed="false" style="--opc:${OPC[o] || "var(--acc)"}">${opDot(o)}${esc(o)}</button>`).join("");
 function resetForm() {
   $("#formWrap").hidden = false; $("#doneWrap").hidden = true; $("#err").textContent = ""; $("#qmsg").textContent = "";
   const mine0 = ls.get("sb_mine", null), rej = ls.get("sb_rechazado", null);
   renderQuick(mine0);
   const mine = rej && rej.row ? rej.row : mine0;
-  form.desde = !mine || mine.luz ? null : mine.recorte ? "recorte" : "sigue";
+  form.desde = !mine || mine.luz ? null : mine.recorte ? "recorte" : null;
+  form.desdeFecha = mine && !mine.luz && mine.sin_luz_desde ? isoDia(mine.sin_luz_desde) : "";
   if (rej && rej.row) $("#nota").value = rej.row.nota || "";
   if (mine) {
     $("#prev").textContent = rej && rej.row
@@ -1221,6 +1229,8 @@ function paintForm() {
   $$(".yn").forEach((g) => g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", form[g.dataset.q] != null && +b.dataset.v === +form[g.dataset.q])));
   $$("#opsel button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.o === form.operadora));
   $("#desde").hidden = form.luz !== false;
+  const dF = $("#desdeFecha");
+  if (dF) { dF.max = isoDia(new Date().toISOString()); if (dF.value !== form.desdeFecha) dF.value = form.desdeFecha || ""; }
   const fb = $("#fotoBox"); if (fb) fb.hidden = !(form.arbol > 0);
   const ub = $("#arbUbic");
   if (ub) {
@@ -1340,7 +1350,7 @@ $("#sendBtn").addEventListener("click", async () => {
     lat: Math.round(form.lat * 1000) / 1000, lng: Math.round(form.lng * 1000) / 1000,
     barrio_id: form.barrio ? form.barrio.properties.id : null,
     luz: form.luz, agua: form.agua, senal: form.nivel > 0, senal_nivel: form.nivel, operadora: form.operadora,
-    sin_luz_desde: null,
+    sin_luz_desde: !form.luz && form.desdeFecha ? fechaLocalIso(form.desdeFecha) : null,
     ...(ARBOL_ON ? { arbol: form.arbol } : {}),
     ...(UBIC_ON ? (form.arbol > 0 && form.aLat != null ? { arbol_lat: Math.round(form.aLat * 1e4) / 1e4, arbol_lng: Math.round(form.aLng * 1e4) / 1e4 } : { arbol_lat: null, arbol_lng: null }) : {}),
     ...(FOTO_ON && form.arbol > 0 ? { foto: fotoPath || (ls.get("sb_mine", null) || {}).foto || null } : {}),
