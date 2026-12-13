@@ -337,7 +337,7 @@ const store = DEMO ? Demo : Supa;
 if (!DEMO) sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 
 /* ---------- estado de la vista ---------- */
-const view = { mode: "general", op: "", hours: 2, pts: false, bar: true, ay: false, sort: "crit", col: "" };
+const view = { mode: "asist", op: "", hours: 2, pts: false, bar: true, ay: false, sort: "crit", col: "" };
 // capas que el vecino prendió o apagó (se recuerdan en este equipo)
 var CAPAS = (() => { try { return JSON.parse(localStorage.getItem("sb_capas")) || {}; } catch (e) { return {}; } })();
 if (typeof CAPAS.bar === "boolean") view.bar = CAPAS.bar;
@@ -1924,12 +1924,7 @@ $("#infoBody").addEventListener("click", (e) => {
 });
 $("#openInfo").addEventListener("click", () => openSheet("#sheetInfo"));
 
-/* ---------- contador del corte ---------- */
-function renderClock() {
-  if (!CORTE || Date.now() < CORTE) return;
-  $("#clock").hidden = false;
-  $("#clockH").textContent = Math.floor((Date.now() - CORTE) / 3.6e6) + " h";
-}
+/* ---------- compartir ---------- */
 const shareUrl = C.SITIO_URL || (location.protocol.startsWith("http") ? location.href.split("#")[0] : "");
 $("#waBtn").href = "https://wa.me/?text=" + encodeURIComponent((C.TEXTO_COMPARTIR || "") + " " + shareUrl);
 
@@ -2175,7 +2170,7 @@ setInterval(() => {
 }, 60000);
 setInterval(() => { if (document.visibilityState === "visible") loadStats(); }, 5 * 60000);
 setInterval(() => { if (!DEMO && POLL && document.visibilityState === "visible") loadPuntos(); }, 5 * 60000);
-renderClock(); setInterval(renderClock, 60000); updateDock();
+updateDock();
 // respaldo por si el canal en vivo se corta: recarga cada 2 minutos
 setInterval(renderLive, 60000);
 setInterval(() => { try { nudgeCheck(); } catch (e) {} }, 5 * 60000);

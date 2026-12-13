@@ -87,8 +87,9 @@ window.CONFIG = {
   // para pedir a vecinos que actualicen (Resumen → Buenas noticias)
   TEXTO_ACTUALIZAR: "¿Te volvió la luz? Entrá al mapa de emergencia y actualizá tu reporte: así tu barrio se pinta de verde y se ve dónde todavía falta.",
 
-  // WhatsApp de la Municipalidad para árboles caídos (botón en Info: marca el lugar y abre WhatsApp con la ubicación)
-  ARBOLES_WA: "595985853144",
+  // WhatsApp para árboles caídos (botón en Info: marcás el lugar y abre WhatsApp con la ubicación).
+  // Vacío = el botón no se muestra. Pendiente: el número de la Municipalidad de San Pedro.
+  ARBOLES_WA: "",
 
   // Info útil — editá libremente. tel: número para llamar · wa: número de WhatsApp · url: enlace
   // Números de la Municipalidad confirmados como oficiales el 11/12/2026. Revisá y actualizá a medida que las autoridades informen.
@@ -102,13 +103,11 @@ window.CONFIG = {
       { nombre: "WhatsApp de ANDE (asistente «Luz»)", wa: "595962160160", detalle: "0962 160 160 · reclamos sin llamar" },
       { nombre: "Cables caídos", detalle: "No te acerques ni los toques. Llamá al 160." }
     ]},
-    { titulo: "Agua — ESSAP", items: [
-      { nombre: "Reclamos por app o portal web", url: "https://www.essap.com.py", detalle: "essap.com.py" }
+    // TODO: pegar el WhatsApp de la Junta de Saneamiento cuando lo tengas.
+    // Va en formato internacional, sin "+" ni espacios ni guiones (ej: 595981123456).
+    // Mientras esté vacío se muestra el texto pero no hay botón para abrir WhatsApp.
+    { titulo: "Agua — Junta de Saneamiento", items: [
+      { nombre: "WhatsApp de la Junta de Saneamiento", wa: "", detalle: "Número a confirmar" }
     ]}
-    // TODO (fork San Pedro): cargar acá los teléfonos oficiales de la Municipalidad de
-    // San Pedro de Ycuamandyyú. Los de Asunción no aplican a este mapa.
-    // { titulo: "Municipalidad de San Pedro de Ycuamandyyú", items: [
-    //   { nombre: "Atención ciudadana", tel: "..." }
-    // ]}
   ]
 };
