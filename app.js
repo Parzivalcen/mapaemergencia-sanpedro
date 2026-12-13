@@ -27,7 +27,6 @@ const DESDE = [
   { k: "recorte", t: "Volvió y se cortó otra vez" }
 ];
 const hoursSince = (iso) => (Date.now() - new Date(iso).getTime()) / 3.6e6;
-const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
@@ -89,10 +88,13 @@ function barrioAt(lat, lng) {
 /* ---------- almacenamiento: Supabase o modo prueba ---------- */
 const reports = new Map(); // device_id -> último reporte
 function upsert(r) {
+  // Convertir la fecha una vez al recibir el reporte, no en cada filtro y repintado.
+  r._ts = Date.parse(r.created_at);
+  const cur = reports.get(r.device_id);
+  if (!Number.isFinite(r._ts) || (cur && r._ts < cur._ts)) return;
   // reportes guardados sin barrio (de fuera de Asunción, antes de sumar el Gran Asunción): se ubican acá
   if (!r.barrio_id && r.lat != null) { const f = barrioAt(r.lat, r.lng); if (f) r.barrio_id = f.properties.id; }
-  const cur = reports.get(r.device_id);
-  if (!cur || new Date(r.created_at) >= new Date(cur.created_at)) reports.set(r.device_id, r);
+  reports.set(r.device_id, r);
 }
 
 /* ---------- cambios de estado (progreso) ---------- */
@@ -289,7 +291,7 @@ async function pollNuevos() {
   if (!POLL || polling || document.visibilityState !== "visible" || !lastLoad) return;
   polling = true;
   try {
-    let max = 0; for (const r of reports.values()) { const t = new Date(r.created_at).getTime(); if (t > max) max = t; }
+    let max = 0; for (const r of reports.values()) if (r._ts > max) max = r._ts;
     const since = new Date((max || Date.now() - 3600e3) - 1000).toISOString();
     const rows = await store.loadNuevos(since);
     for (const r of rows) {
@@ -320,17 +322,19 @@ function renderLive() {
 async function loadStats() { try { STATS = await store.stats(); renderLive(); renderStatsBox(); if (typeof renderArbRes === "function") renderArbRes(); } catch (e) { console.error(e); } }
 function current() {
   const cut = Date.now() - view.hours * 3600e3;
-  return [...reports.values()].filter((r) => new Date(r.created_at).getTime() >= cut);
+  const all = [];
+  for (const r of reports.values()) if (r._ts >= cut) all.push(r);
+  return all;
 }
 
 /* ---------- agregación por barrio ---------- */
-function aggregate() {
+function aggregate(all = current()) {
   const A = {};
-  for (const f of FEATS) A[f.properties.id] = { n: 0, luz0: 0, agua0: 0, sen0: 0, sen1: 0, rec: 0, ops: {}, last: null, notes: [], hrs: [] };
-  for (const r of current()) {
+  for (const f of FEATS) A[f.properties.id] = { n: 0, luz0: 0, agua0: 0, sen0: 0, sen1: 0, rec: 0, desdeCorte: 0, ops: {}, last: null };
+  for (const r of all) {
     const a = A[r.barrio_id]; if (!a) continue;
     a.n++;
-    if (!r.luz) { a.luz0++; if (r.recorte) a.rec++; else if (r.sin_luz_desde) a.hrs.push(Math.max(0, hoursSince(r.sin_luz_desde))); }
+    if (!r.luz) { a.luz0++; if (r.recorte) a.rec++; else if (r.sin_luz_desde) a.desdeCorte++; }
     if (!r.agua) a.agua0++;
     const L = lvl(r);
     if (L === 0) a.sen0++; else if (L === 1) a.sen1++;
@@ -340,12 +344,9 @@ function aggregate() {
       if (!o.last || r.created_at > o.last) o.last = r.created_at;
     }
     if (!a.last || r.created_at > a.last) a.last = r.created_at;
-    if (r.nota) a.notes.push(r);
   }
   for (const id in A) {
     const a = A[id];
-    a.hmed = median(a.hrs);
-    a.notes.sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
     a.sen = a.n ? (a.sen0 + 0.5 * a.sen1) / a.n : 0; // problemas de señal: sin señal cuenta 1, intermitente 0,5
     a.crit = a.n ? (0.5 * a.luz0 + 0.35 * a.agua0) / a.n + 0.15 * a.sen : 0;
   }
@@ -408,7 +409,7 @@ function popupHtml(f) {
   const ab = ARBOL_ON ? arbolPorBarrio()[f.properties.id] : null;
   const arow = ab ? `<tr><td>Árboles confirmados</td><td>${ab.cuadras} punto${ab.cuadras > 1 ? "s" : ""}${ab.graves ? ` · <span style="color:#d7263d">${ab.graves} urgente${ab.graves > 1 ? "s" : ""}</span>` : ""}</td></tr>` : "";
   const crow = arow + (v1 || v0 ? `<tr><td>Cambios de luz (${perShort()})</td><td><span style="color:#1f9d55">▲ ${v1} volvió</span> · <span style="color:#d7263d">▼ ${v0} se cortó</span></td></tr>` : "");
-  const hrow = crow + (a.hmed != null ? `<tr><td>Sin luz desde el corte</td><td>${a.hrs.length} vecinos</td></tr>` : "") +
+  const hrow = crow + (a.desdeCorte ? `<tr><td>Sin luz desde el corte</td><td>${a.desdeCorte} vecinos</td></tr>` : "") +
     (a.rec ? `<tr><td>Volvió y se cortó otra vez</td><td>${a.rec} vecino${a.rec > 1 ? "s" : ""}</td></tr>` : "");
   return `<div class="pp"><h3>${esc(nomB(f))}</h3>
     <div class="m">${a.n ? a.n + " reporte" + (a.n > 1 ? "s" : "") + " · último " + ago(a.last) : "Sin reportes en " + perTxt()}${a.n && a.n < MIN ? " · pocos datos todavía" : ""}${value(a) != null && frescura(a) === 2 ? " · color tenue: sin reportes en este filtro hace más de 3 h" : ""}</div>
@@ -503,7 +504,7 @@ function renderPeriodo() {
   const nov = (C.NOVEDADES || [])[0], nb = $("#novRes");
   if (nb && nov) { nb.hidden = false; nb.innerHTML = `<div class="nt"><b>Novedad ${esc(nov.fecha)}</b>${esc(nov.titulo || nov.texto)}</div>`; }
 }
-function renderCiudades() {
+function renderCiudades(all) {
   const el = $("#ciud"); if (!el) return;
   const by = {};
   for (const f of FEATS) {
@@ -517,12 +518,12 @@ function renderCiudades() {
   const v = (o) => { if (o.n < MIN) return null; const sen = (o.sen0 + 0.5 * o.sen1) / o.n;
     return view.mode === "luz" ? o.luz0 / o.n : view.mode === "agua" ? o.agua0 / o.n : view.mode === "senal" ? sen : 0.5 * o.luz0 / o.n + 0.35 * o.agua0 / o.n + 0.15 * sen; };
   el.innerHTML = `<b>Por ciudad</b><div class="ch"><span></span><span>sin luz</span><span></span></div>${L.map((o) => { const p = o.luz0 / o.n;
-    return `<button data-ciudad="${esc(o.c)}"><span class="cn">${esc(o.c)}<small>${fmt(o.n)} vecinos</small></span><span class="cb"><i style="width:${Math.round(p * 100)}%;background:${colorFor(o.n >= MIN ? p : null)}"></i></span><span class="cp">${pct(p)}</span></button>`; }).join("")}${otrasZonas()}`;
+    return `<button data-ciudad="${esc(o.c)}"><span class="cn">${esc(o.c)}<small>${fmt(o.n)} vecinos</small></span><span class="cb"><i style="width:${Math.round(p * 100)}%;background:${colorFor(o.n >= MIN ? p : null)}"></i></span><span class="cp">${pct(p)}</span></button>`; }).join("")}${otrasZonas(all)}`;
 }
 // vecinos fuera de las 10 ciudades: suman al total pero no pintan ningún barrio
-function otrasZonas() {
+function otrasZonas(all) {
   let n = 0, l0 = 0;
-  for (const r of current()) if (!BY_ID[r.barrio_id]) { n++; if (!r.luz) l0++; }
+  for (const r of all) if (!BY_ID[r.barrio_id]) { n++; if (!r.luz) l0++; }
   if (!n) return "";
   const p = l0 / n;
   return `<div class="otras"><span class="cn">Otras zonas<small>${fmt(n)} vecinos fuera de estas ciudades: suman al total, no al semáforo</small></span><span class="cb"><i style="width:${Math.round(p * 100)}%;background:${colorFor(n >= MIN ? p : null)}"></i></span><span class="cp">${pct(p)}</span></div>`;
@@ -536,12 +537,21 @@ let verTodos = false;
 $("#verTodos").addEventListener("click", () => { verTodos = true; renderList(true); });
 
 /* ---------- lista de barrios ---------- */
-function renderList(forzar) {
+let arbolesEnLista = {};
+function renderList(forzar, all) {
   if (!forzar && !$("#sheetList").classList.contains("show")) return;   // cerrada: se arma al abrirla
-  const all = current();
+  all = all || current();
+  const cells = ARBOL_ON ? arbolCells(all) : [];
+  arbolesEnLista = arbolPorBarrio(cells);
+  renderPeriodo(); renderCharts(all); renderProgreso(cells); renderArbRes(cells); renderCiudades(all);
+  $("#stats").innerHTML = `<div class="stat wide"><b>${fmt(all.length)}</b><span>vecinos reportaron en ${perTxt()}</span></div>`;
+  renderRanking();
+}
+// Al escribir, solo cambia la lista de barrios. No volver a procesar todos los reportes.
+function renderRanking() {
   const ids = FEATS.map((f) => f.properties.id);
   const nm = (id) => nomB(BY_ID[id]);
-  const ABB = ARBOL_ON ? arbolPorBarrio() : {};
+  const ABB = arbolesEnLista;
   const cmp = {
     crit: (x, y) => value(AGG[y]) - value(AGG[x]) || AGG[y].n - AGG[x].n,
     arb: (x, y) => ((ABB[y] || {}).graves || 0) - ((ABB[x] || {}).graves || 0) || ((ABB[y] || {}).cuadras || 0) - ((ABB[x] || {}).cuadras || 0),
@@ -550,10 +560,7 @@ function renderList(forzar) {
     az: (x, y) => nm(x).localeCompare(nm(y), "es")
   }[view.sort];
   const band = (v) => (v >= 0.6 ? "bad" : v >= 0.3 ? "mid" : "ok");
-  const withData = ids.filter((id) => value(AGG[id]) != null && (!view.col || band(value(AGG[id])) === view.col)).sort(cmp);
-  const red = ids.filter((id) => value(AGG[id]) != null && value(AGG[id]) >= 0.6).length;
-  renderPeriodo(); renderCharts(all); renderProgreso(); renderArbRes(); renderArboles(); renderCiudades();
-  $("#stats").innerHTML = `<div class="stat wide"><b>${fmt(all.length)}</b><span>vecinos reportaron en ${perTxt()}</span></div>`;
+  const withData = (id) => value(AGG[id]) != null && (!view.col || band(value(AGG[id])) === view.col);
   const q = $("#q").value.trim().toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
   const match = (id) => !q || nomB(BY_ID[id]).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").includes(q);
   const item = (id) => {
@@ -563,12 +570,11 @@ function renderList(forzar) {
       ${a.n ? `<span class="bars">${b("Sin luz", a.luz0)}${b("Sin agua", a.agua0)}${b("Mala señal", a.sen0 + 0.5 * a.sen1)}</span>` : ""}</button></li>`;
   };
   // sin búsqueda: los 5 más críticos; con búsqueda: todos los que coinciden (también los de pocos reportes)
-  const lista = q ? ids.filter(match).sort((x, y) => (value(AGG[y]) ?? -1) - (value(AGG[x]) ?? -1) || nm(x).localeCompare(nm(y), "es")).slice(0, 30) : withData.slice(0, 5);
+  const lista = q
+    ? ids.filter(match).sort((x, y) => (value(AGG[y]) ?? -1) - (value(AGG[x]) ?? -1) || nm(x).localeCompare(nm(y), "es")).slice(0, 30)
+    : ids.filter(withData).sort(cmp).slice(0, 5);
   $("#rkH").textContent = q ? "Resultados" : "Barrios más críticos";
   $("#rk").innerHTML = lista.map(item).join("") || `<li style="padding:14px 2px;color:var(--mut)">${q ? "Ningún barrio con datos coincide." : "Todavía no hay barrios con " + MIN + " o más reportes. ¡Reportá y compartí el link!"}</li>`;
-  const nd = true ? [] : ids.filter((id) => value(AGG[id]) == null && match(id)).sort((x, y) => (view.sort === "n" ? AGG[y].n - AGG[x].n : 0) || nm(x).localeCompare(nm(y), "es"));
-  $("#ndH").textContent = nd.length ? "Con pocos o ningún reporte (" + nd.length + ")" : "";
-  $("#rkNd").innerHTML = nd.map(item).join("");
 }
 // gráficos de torta: estado de toda la ciudad en el período elegido
 function donut(segs) {
@@ -585,20 +591,23 @@ function donut(segs) {
 function renderCharts(all) {
   const n = all.length;
   if (!n) { $("#charts").innerHTML = ""; return; }
-  const c = (f) => all.filter(f).length;
-  const luz0 = c((r) => !r.luz), agua0 = c((r) => !r.agua), s = [0, 1, 2].map((L) => c((r) => lvl(r) === L));
+  let luz0 = 0, agua0 = 0;
+  const s = [0, 0, 0], porOp = new Map(OPS.map((o) => [o, { o, n: 0, sin: 0 }]));
+  for (const r of all) {
+    if (!r.luz) luz0++;
+    if (!r.agua) agua0++;
+    const nivel = lvl(r), op = porOp.get(r.operadora);
+    s[nivel]++;
+    if (op) { op.n++; if (nivel === 0) op.sin++; }
+  }
+  const ops = [...porOp.values()].filter((x) => x.n);
   const leg = (items) => items.map(([col, t, v]) => `<small><i style="background:${col}"></i>${t} ${pct(v / n)}</small>`).join("");
   const box = (title, segs, items) => `<div class="dn">${donut(segs)}<b>${title}</b>${leg(items)}</div>`;
-  const ops = OPS.map((o) => { const rs = all.filter((r) => r.operadora === o); return { o, n: rs.length, l: [0, 1, 2].map((L) => rs.filter((r) => lvl(r) === L).length) }; }).filter((x) => x.n);
   $("#charts").innerHTML =
     box("Luz", [{ v: luz0, c: COL.bad }, { v: n - luz0, c: COL.ok }], [[COL.bad, "Sin", luz0], [COL.ok, "Con", n - luz0]]) +
     box("Agua", [{ v: agua0, c: COL.bad }, { v: n - agua0, c: COL.ok }], [[COL.bad, "Sin", agua0], [COL.ok, "Con", n - agua0]]) +
     box("Señal", [{ v: s[0], c: COL.bad }, { v: s[1], c: COL.mid }, { v: s[2], c: COL.ok }], [[COL.bad, "Sin", s[0]], [COL.mid, "Va y viene", s[1]], [COL.ok, "Buena", s[2]]]) +
-    (ops.length > 1 ? `<div class="opline">Sin señal: ${ops.filter((x) => x.n >= MIN).map((x) => `<span>${opDot(x.o)}${esc(x.o)} <b>${pct(x.l[0] / x.n)}</b></span>`).join(" · ")}</div>` : "");
-  return;
-  $("#charts").innerHTML =
-    (ops.length ? `<div class="opc"><b>Señal por operadora</b>${ops.map((x) => `<div class="opr"><span>${opDot(x.o)}${esc(x.o)}</span><span class="sb">${[[2, COL.ok], [1, COL.mid], [0, COL.bad]].map(([L, col]) => `<i style="width:${(x.l[L] / x.n) * 100}%;background:${col}"></i>`).join("")}</span><span>${x.n}</span></div>`).join("")}
-      <small style="display:block;margin-top:6px;font-size:11.5px;color:var(--mut)"><i class="cd" style="background:${COL.ok}"></i>Buena <i class="cd" style="background:${COL.mid};margin-left:6px"></i>Va y viene <i class="cd" style="background:${COL.bad};margin-left:6px"></i>Sin señal · número = reportes</small></div>` : "");
+    (ops.length > 1 ? `<div class="opline">Sin señal: ${ops.filter((x) => x.n >= MIN).map((x) => `<span>${opDot(x.o)}${esc(x.o)} <b>${pct(x.sin / x.n)}</b></span>`).join(" · ")}</div>` : "");
 }
 /* ---------- evolución por hora (ciudad) ---------- */
 let EVO = [], evoAt = 0;
@@ -666,15 +675,15 @@ async function compartirResumen() {
 }
 
 /* ---------- árboles caídos (pregunta del reporte, agrupados por cuadra) ---------- */
-function arbolPorBarrio() {
+function arbolPorBarrio(cells = arbolCells()) {
   const by = {};
   // solo puntos confirmados: 2 o más vecinos reportaron un árbol en la misma zona de ~100 m
-  for (const c of arbolCells()) { if (!c.conf || !BY_ID[c.barrio_id]) continue; const o = by[c.barrio_id] || (by[c.barrio_id] = { id: c.barrio_id, cuadras: 0, graves: 0, cables: 0 }); o.cuadras++; if (c.max >= 3) o.graves++; if (c.max === 4) o.cables++; }
+  for (const c of cells) { if (!c.conf || !BY_ID[c.barrio_id]) continue; const o = by[c.barrio_id] || (by[c.barrio_id] = { id: c.barrio_id, cuadras: 0, graves: 0, cables: 0 }); o.cuadras++; if (c.max >= 3) o.graves++; if (c.max === 4) o.cables++; }
   return by;
 }
-function arbolCells() {
+function arbolCells(all = current()) {
   const cells = {};
-  for (const r of current()) {
+  for (const r of all) {
     if (!(r.arbol > 0)) continue;
     const exacto = r.arbol_lat != null && r.arbol_lng != null;
     const la = exacto ? r.arbol_lat : r.lat, ln = exacto ? r.arbol_lng : r.lng;
@@ -799,12 +808,13 @@ function setArb(on) {
   const ch = $("#arbChip"); if (ch) ch.setAttribute("aria-pressed", arbOn);
   renderArboles(); renderArbRes(); renderMap(); saveCapas();
 }
-function renderArbRes() {
+function renderArbRes(cells) {
   const el = $("#arbRes"); if (!el || !ARBOL_ON) { if (el) el.hidden = true; return; }
-  const todas = arbolCells(), cs = todas.filter((c) => c.conf), levOk = todas.filter((c) => c.levReciente).length, cnt = (v) => cs.filter((c) => c.max === v).length;
+  if (el.parentElement.hidden) return;
+  const todas = cells || arbolCells(), cs = todas.filter((c) => c.conf), levOk = todas.filter((c) => c.levReciente).length, cnt = (v) => cs.filter((c) => c.max === v).length;
   const lev = CAMBIOS.filter((c) => c.servicio === "arbol" && Date.now() - new Date(c.created_at) < view.hours * 3600e3).length;
   el.hidden = false;
-  const top = Object.values(arbolPorBarrio()).sort((a, b) => b.graves - a.graves || b.cuadras - a.cuadras).slice(0, 8);
+  const top = Object.values(arbolPorBarrio(todas)).sort((a, b) => b.graves - a.graves || b.cuadras - a.cuadras).slice(0, 8);
   const rank = top.length ? `<table class="arbt"><thead><tr><th>Barrio</th><th>Confirmados</th><th>Urgentes*</th></tr></thead><tbody>${top.map((o) => `<tr data-id="${esc(o.id)}"><td>${esc(nomB(BY_ID[o.id]))}</td><td>${o.cuadras}</td><td style="color:${o.graves ? COL.bad : "inherit"}">${o.graves}</td></tr>`).join("")}</tbody></table><small class="pcl">Confirmados: puntos de ~100 m con 2 reportes, o 1 reporte y otro vecino que confirmó que sigue ahí. *Cortan todo el paso o están sobre cables. Tocá un barrio para verlo en el mapa.</small>` : "";
   const fotos = todas.flatMap((c) => c.fotos.map((f) => ({ f, t: c.fotoT[f] || c.last, c }))).sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 8)
     .map((x) => ({ ...x, u: fotoUrl(x.f) })).filter((x) => x.u);
@@ -821,12 +831,12 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#shareRes")) compartirResumen();
 });
 
-function renderProgreso() {
+function renderProgreso(cells) {
   const el = $("#prog"); if (!el) return;
   const cut = Date.now() - view.hours * 3600e3;
   const rec = CAMBIOS.filter((c) => new Date(c.created_at).getTime() >= cut);
   const n = (sv, cb) => rec.filter((c) => c.servicio === sv && c.cambio === cb).length;
-  const arbVot = ARBOL_ON ? arbolCells().filter((c) => c.levantado && c.ultLev >= cut).length : 0;
+  const arbVot = cells.filter((c) => c.levantado && c.ultLev >= cut).length;
   const luzV = n("luz", "volvio"), aguaV = n("agua", "volvio"), senV = n("senal", "mejoro"), arbL = n("arbol", "levantado") + arbVot, luzC = n("luz", "se_corto");
   if (!luzV && !aguaV && !senV && !arbL) {
     el.innerHTML = `<b>Buenas noticias · ${perTxt()}</b><p class="pe">Todavía no hay cambios positivos en este período. Cuando vuelva la luz o el agua, actualizá tu reporte: así se ve el progreso.</p>`; return;
@@ -867,11 +877,18 @@ function onPickBarrio(e) {
 }
 $("#rk").addEventListener("click", onPickBarrio);
 $("#rkNd").addEventListener("click", onPickBarrio);
-$("#q").addEventListener("input", renderList);
+$("#q").addEventListener("input", renderRanking);
 
 let rt = null;
 function scheduleRender() { clearTimeout(rt); rt = setTimeout(render, 250); }
-function render() { AGG = aggregate(); renderMap(); renderLegend(); renderList(); renderLive(); clearTimeout(nudgeT); nudgeT = setTimeout(() => { try { nudgeCheck(); } catch (e) {} }, 4000); }
+function render(actualizarArboles = true) {
+  const all = current();
+  AGG = aggregate(all);
+  renderMap();
+  if (arbOn && actualizarArboles) renderArboles();
+  renderList(false, all); renderLive();
+  clearTimeout(nudgeT); nudgeT = setTimeout(() => { try { nudgeCheck(); } catch (e) {} }, 4000);
+}
 let nudgeT = null;
 
 /* ---------- filtros ---------- */
@@ -882,13 +899,13 @@ $$("[data-mode]").forEach((b) => b.addEventListener("click", () => {
   $("#ops").classList.toggle("show", view.mode === "senal");
   if (view.mode !== "senal") view.op = "";
   $$("[data-op]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.op === view.op));
-  render();
+  render(false);
 }));
 $("#ops").addEventListener("click", (e) => {
   const b = e.target.closest("[data-op]"); if (!b) return;
   view.op = b.dataset.op;
   $$("[data-op]").forEach((x) => x.setAttribute("aria-pressed", x === b));
-  render();
+  render(false);
 });
 $("#win").addEventListener("change", (e) => {
   view.hours = parseFloat(e.target.value) || 2;
@@ -1630,7 +1647,7 @@ function barrioRow(f) {
   const o = {};
   for (const op of OPS) { const x = a.ops[op], k = op.toLowerCase(); o[k + "_buena"] = x ? x.l[2] : 0; o[k + "_va_y_viene"] = x ? x.l[1] : 0; o[k + "_sin_senal"] = x ? x.l[0] : 0; }
   return { barrio_codigo: p.id, ciudad: p.ciudad || "Asunción", barrio: p.nombre, poblacion_2022: p.pob ?? "", viviendas_2022: p.viv ?? "", reportes: a.n,
-    pct_sin_luz: a.n ? Math.round((a.luz0 / a.n) * 100) : "", sin_luz_desde_el_corte: a.hrs.length, volvio_y_se_corto: a.rec, pct_sin_agua: a.n ? Math.round((a.agua0 / a.n) * 100) : "",
+    pct_sin_luz: a.n ? Math.round((a.luz0 / a.n) * 100) : "", sin_luz_desde_el_corte: a.desdeCorte, volvio_y_se_corto: a.rec, pct_sin_agua: a.n ? Math.round((a.agua0 / a.n) * 100) : "",
     pct_sin_senal: a.n ? Math.round((a.sen0 / a.n) * 100) : "", pct_senal_va_y_viene: a.n ? Math.round((a.sen1 / a.n) * 100) : "", indice_critico: a.n ? Math.round(a.crit * 100) : "",
     estado: a.n < MIN ? "sin datos suficientes" : a.crit >= 0.6 ? "rojo" : a.crit >= 0.3 ? "amarillo" : "verde",
     ultimo_reporte: a.last ? localIso(a.last) : "", ventana_horas: view.hours, ...o };
