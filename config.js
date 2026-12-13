@@ -12,9 +12,9 @@ window.CONFIG = {
   // TODO: pegar acá la URL y la clave "anon public" de TU proyecto de Supabase
   // (Project Settings → API). Mientras estén vacías, la app funciona en MODO PRUEBA:
   // los reportes se guardan solo en el navegador y nadie más los ve.
-  SUPABASE_URL: "",
+  SUPABASE_URL: "https://uuaejhozfjglrxdgqead.supabase.co",
   // clave "anon public" (es pública por diseño; la seguridad está en las reglas de sql/instalar.sql)
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1YWVqaG96ZmpnbHJ4ZGdxZWFkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxOTMyMjgsImV4cCI6MjExMjc2OTIyOH0.nX6IncSz-uKulJy1oECS9dU4oKEK2H4aobt1z0_ovcU",
 
   // Aviso manual arriba del mapa (dejá "" para no mostrar nada). Ej: "ANDE informa: 60% repuesto en zona sur"
   AVISO: "",
