@@ -40,6 +40,25 @@ window.CONFIG = {
   // Puntos de ayuda (locales con internet, carga, agua…). false = oculto
   PUNTOS_AYUDA: true,
 
+  // Pedidos de asistencia (ayuda en emergencia por lluvia o inundación). false = oculta la función.
+  ASISTENCIA: true,
+  // Opciones para pedir ayuda. "Otros" se agrega solo, con su caja de texto.
+  ASISTENCIA_CATS: [
+    "Agua potable",
+    "Alimentos",
+    "Abrigo / dónde dormir",
+    "Frazadas y ropa",
+    "Medicamentos",
+    "Atención médica",
+    "Traslado / rescate",
+    "Limpieza de lodo",
+    "Electricidad / generador",
+    "Animales y mascotas",
+    "Carga de celular"
+  ],
+  // Semáforo de pedidos: cuántos pedidos abiertos en un barrio lo pintan de rojo o amarillo.
+  ASISTENCIA_NIVEL: { rojo: 5, amarillo: 2 },
+
   // Operadoras que se pueden elegir
   OPERADORAS: ["Tigo", "Personal", "Claro"],
   // Colores de cada operadora (solo identidad; la calidad de señal usa el semáforo)

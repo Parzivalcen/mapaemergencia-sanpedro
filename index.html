@@ -100,6 +100,7 @@ button{cursor:pointer}
         <button data-mode="luz" aria-pressed="false">Luz</button>
         <button data-mode="agua" aria-pressed="false">Agua</button>
         <button data-mode="senal" aria-pressed="false">Señal</button>
+        <button data-mode="asist" aria-pressed="false">Asistencia</button>
       </div>
       <select id="win" aria-label="Período">
         <option value="0.5">30 min</option><option value="1">1 h</option><option value="2" selected>2 h</option><option value="3">3 h</option><option value="6">6 h</option>
@@ -279,6 +280,46 @@ textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:1
     <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
   </div>
 </section>
+
+<section class="sheet" id="sheetAsist" aria-labelledby="hAsist" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="hAsist">Pedir asistencia</h2><button class="x" data-close aria-label="Cerrar">×</button></div>
+  <div id="asistWrap">
+    <p class="prev">Marcá qué necesitás. Tu pedido se ve en el mapa para que lo encuentren los albergues y quienes están ayudando.</p>
+    <div class="loc" id="asistLocBox"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <div class="t" id="asistLocTxt">¿Dónde lo necesitás?<small>Usá tu GPS o marcá el lugar en el mapa</small></div></div>
+    <div class="locbtns">
+      <button class="btn ghost" id="asistGps">Usar mi GPS</button>
+      <button class="btn ghost" id="asistPick">Marcar en el mapa</button>
+    </div>
+    <div class="q"><span>¿Qué necesitás?</span><div class="opsel" id="asistCats" role="group" aria-label="Qué necesitás"></div></div>
+    <div class="q" id="asistOtros" hidden>
+      <span>Contanos qué necesitás <small style="font-weight:400;color:var(--mut)">(se muestra en el mapa)</small></span>
+      <textarea id="asistDetalle" maxlength="160" placeholder="Ej: somos 4, con 2 nenes; necesitamos colchones y agua"></textarea>
+      <div class="cnt"><span id="asistCnt">0</span>/160</div>
+    </div>
+    <div class="err" id="asistErr" role="alert"></div>
+    <button class="btn primary send" id="asistSend">Pedir asistencia</button>
+    <p class="privacy">Tu pedido se publica con la ubicación aproximada (~100 m), sin nombre ni teléfono. No escribas datos personales.<br><b>¿Riesgo de vida? Llamá al 911.</b> Este mapa no avisa a ninguna autoridad.</p>
+  </div>
+  <div class="done" id="asistOk" hidden>
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26" fill="#1f9d55"/><path d="M17 29l7 7 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>Pedido enviado</h3>
+    <p>Ya aparece en el mapa. Cuando se resuelva, actualizalo para sacarlo de la lista.</p>
+    <button class="btn ghost" style="width:100%;margin-top:8px" data-close>Ver el mapa</button>
+  </div>
+</section>
+<style>
+#asistDetalle{width:100%;min-height:82px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font:inherit;font-size:16px;resize:vertical}
+#asistCats{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+#asistCats button{font-size:14px;line-height:1.15;padding:6px 8px;text-align:left}
+.asrow{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.3}
+.asrow:first-child{border-top:0}
+.asrow>div{flex:1;min-width:0}
+.asrow b{font-size:13px;display:block}
+.asrow small{color:var(--mut);font-size:12px;flex:none;white-space:nowrap}
+.asrow .cats{color:var(--mut);display:block;overflow-wrap:anywhere}
+</style>
 
 <style>
 .stats{display:block;margin:2px 0 8px}.stats .wide{display:flex;align-items:baseline;gap:8px;background:none;padding:0 2px}.stats .wide b{font-size:26px}.stats .wide span{font-size:14px;color:var(--mut)}

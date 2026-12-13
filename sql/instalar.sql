@@ -15,9 +15,9 @@ create table if not exists public.reportes (
   id          bigint generated always as identity primary key,
   created_at  timestamptz not null default now(),
   device_id   text not null check (char_length(device_id) between 8 and 64),
-  lat         double precision not null check (lat between -25.60 and -25.05),
-  lng         double precision not null check (lng between -57.85 and -57.35),
-  barrio_id   text check (barrio_id is null or barrio_id ~ '^00[0-9]{5}$'),
+  lat         double precision not null check (lat between -24.1678 and -23.8720),
+  lng         double precision not null check (lng between -57.1650 and -56.6874),
+  barrio_id   text check (barrio_id is null or barrio_id ~ '^[0-9]{7,8}$'),
   luz         boolean not null,
   agua        boolean not null,
   senal       boolean not null,              -- true si tiene algo de señal (buena o intermitente)
@@ -98,9 +98,9 @@ create table if not exists public.puntos (
   horario       text check (horario is null or char_length(horario) <= 80),
   contacto      text check (contacto is null or char_length(contacto) <= 40),
   es_responsable boolean not null default false,   -- lo cargó el propio local
-  lat           double precision not null check (lat between -25.60 and -25.05),
-  lng           double precision not null check (lng between -57.85 and -57.35),
-  barrio_id     text check (barrio_id is null or barrio_id ~ '^00[0-9]{5}$')
+  lat           double precision not null check (lat between -24.1678 and -23.8720),
+  lng           double precision not null check (lng between -57.1650 and -56.6874),
+  barrio_id     text check (barrio_id is null or barrio_id ~ '^[0-9]{7,8}$')
 );
 create index if not exists puntos_created_idx on public.puntos (created_at desc);
 
@@ -157,6 +157,49 @@ create policy "leer publico" on public.puntos_votos for select to anon, authenti
 drop policy if exists "insertar publico" on public.puntos_votos;
 create policy "insertar publico" on public.puntos_votos for insert to anon, authenticated with check (true);
 grant select, insert on public.puntos, public.puntos_votos to anon, authenticated;
+
+-- =====================================================================
+--  PEDIDOS DE ASISTENCIA: qué necesita un vecino (agua, abrigo, medicamentos…)
+--  El mapa los pinta por barrio: más pedidos abiertos = más rojo.
+-- =====================================================================
+create table if not exists public.asistencias (
+  id          bigint generated always as identity primary key,
+  created_at  timestamptz not null default now(),
+  device_id   text not null check (char_length(device_id) between 8 and 64),
+  lat         double precision not null check (lat between -24.1678 and -23.8720),
+  lng         double precision not null check (lng between -57.1650 and -56.6874),
+  barrio_id   text check (barrio_id is null or barrio_id ~ '^[0-9]{7,8}$'),
+  cats        text[] not null check (cardinality(cats) between 1 and 12),
+  detalle     text check (detalle is null or char_length(detalle) <= 160),
+  estado      text not null default 'pendiente' check (estado in ('pendiente','atendido'))
+);
+create index if not exists asistencias_created_idx on public.asistencias (created_at desc);
+create index if not exists asistencias_barrio_idx on public.asistencias (barrio_id, created_at desc) where estado = 'pendiente';
+
+-- Antiabuso: un pedido cada 2 minutos por dispositivo; ubicación redondeada.
+-- El estado siempre arranca en 'pendiente': nadie puede marcarlo "atendido" desde la web.
+create or replace function public.asistencias_antes_de_insertar()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.asistencias where device_id = new.device_id and created_at > now() - interval '2 minutes') then
+    raise exception 'Esperá un momento antes de pedir ayuda otra vez';
+  end if;
+  new.created_at := now();
+  new.lat := round(new.lat::numeric, 4);
+  new.lng := round(new.lng::numeric, 4);
+  new.detalle := nullif(btrim(new.detalle), '');
+  new.estado := 'pendiente';
+  return new;
+end $$;
+drop trigger if exists asistencias_bi on public.asistencias;
+create trigger asistencias_bi before insert on public.asistencias for each row execute function public.asistencias_antes_de_insertar();
+
+alter table public.asistencias enable row level security;
+drop policy if exists "leer publico" on public.asistencias;
+create policy "leer publico" on public.asistencias for select to anon, authenticated using (true);
+drop policy if exists "insertar publico" on public.asistencias;
+create policy "insertar publico" on public.asistencias for insert to anon, authenticated with check (true);
+grant select, insert on public.asistencias to anon, authenticated;
 
 
 
@@ -272,8 +315,8 @@ commit;
 begin;
 
 -- 1) dónde está el árbol, si no es en la cuadra del vecino
-alter table public.reportes add column if not exists arbol_lat double precision check (arbol_lat is null or arbol_lat between -25.60 and -25.05);
-alter table public.reportes add column if not exists arbol_lng double precision check (arbol_lng is null or arbol_lng between -57.85 and -57.35);
+alter table public.reportes add column if not exists arbol_lat double precision check (arbol_lat is null or arbol_lat between -24.1678 and -23.8720);
+alter table public.reportes add column if not exists arbol_lng double precision check (arbol_lng is null or arbol_lng between -57.1650 and -56.6874);
 grant select (arbol_lat, arbol_lng) on public.reportes to anon, authenticated;
 
 -- 2) reglas al guardar: igual que antes + ubicación del árbol redondeada a ~10 m
@@ -810,9 +853,9 @@ begin
 end $$;
 
 alter table public.reportes add constraint reportes_barrio_id_check
-  check (barrio_id is null or barrio_id ~ '^(00[0-9]{5}|11[0-9]{6})$');
+  check (barrio_id is null or barrio_id ~ '^[0-9]{7,8}$');
 alter table public.puntos add constraint puntos_barrio_id_check
-  check (barrio_id is null or barrio_id ~ '^(00[0-9]{5}|11[0-9]{6})$');
+  check (barrio_id is null or barrio_id ~ '^[0-9]{7,8}$');
 
 commit;
 

@@ -138,6 +138,13 @@ const Demo = {
     const row = { ...r, created_at: new Date().toISOString() };
     list.push(row); ls.set(this.key, list); return row;
   },
+  ak: "sb_demo_asist",
+  async loadAsist() { return ls.get(this.ak, []); },
+  async insertAsist(p) {
+    const row = { ...p, id: Date.now(), created_at: new Date().toISOString(), estado: "pendiente" };
+    ls.set(this.ak, [...ls.get(this.ak, []), row]);
+    return row;
+  },
   subscribe() { setStatus(true); },
   pk: "sb_demo_puntos", vk: "sb_demo_votos",
   async loadPuntos() { return { puntos: ls.get(this.pk, []), votos: ls.get(this.vk, []) }; },
@@ -197,7 +204,24 @@ const Supa = {
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "puntos" }, (p) => { if (!AYUDA_ON) return; addPunto(p.new); if (STATS) STATS.puntos++; renderAyuda(); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "puntos_votos" }, (p) => { if (!AYUDA_ON) return; addVoto(p.new); renderAyuda(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "asistencias" }, (p) => { if (!ASIST_ON) return; addAsist(p.new); if (view.mode === "asist") renderMap(); })
       .subscribe((st) => setStatus(st === "SUBSCRIBED"));
+  },
+  async loadAsist() {
+    const since = new Date(Date.now() - 7 * 86400e3).toISOString();
+    const { data, error } = await sb.from("asistencias")
+      .select("id,created_at,device_id,lat,lng,barrio_id,cats,detalle,estado")
+      .gte("created_at", since).order("created_at", { ascending: false }).limit(4000);
+    if (error) throw error;
+    return data || [];
+  },
+  async insertAsist(p) {
+    let error;
+    try { ({ error } = await sb.from("asistencias").insert(p)); }
+    catch (x) { throw new Error("Sin conexión. Probá de nuevo."); }
+    if (!error) return { ...p, created_at: new Date().toISOString() };
+    if (/minut/i.test(error.message || "")) throw new Error("Ya pediste ayuda hace poco.");
+    throw new Error("No se pudo enviar (" + (error.code || "?") + "). Probá de nuevo en un rato.");
   },
   async loadPuntos() {
     const since = new Date(Date.now() - 30 * 86400e3).toISOString(), vs = new Date(Date.now() - 72 * 3600e3).toISOString();
@@ -368,6 +392,53 @@ function value(a) {
 }
 const colorFor = (v) => (v == null ? COL.nd : v >= 0.6 ? COL.bad : v >= 0.3 ? COL.mid : COL.ok);
 
+/* ---------- asistencia: pedidos de ayuda ---------- */
+// Un vecino marca qué necesita (agua, abrigo, medicamentos…) y el pedido queda en el mapa.
+// El semáforo de este modo cuenta pedidos abiertos: más pedidos, más rojo.
+const ASIST_ON = C.ASISTENCIA !== false;
+const ASIST_CATS = Array.isArray(C.ASISTENCIA_CATS) ? C.ASISTENCIA_CATS.slice() : [];
+const ASIST_NIVEL = C.ASISTENCIA_NIVEL || { rojo: 5, amarillo: 2 };
+const ASISTENCIA = new Map();   // id -> pedido {id, created_at, device_id, lat, lng, barrio_id, cats, detalle, estado}
+let AST = null;                  // agregado por barrio; se rehace cuando cambian los pedidos
+function asistAgg() {
+  const A = {};
+  for (const f of FEATS) A[f.properties.id] = { n: 0, cats: {}, last: null };
+  for (const p of ASISTENCIA.values()) {
+    if (p.estado === "atendido") continue;      // resuelto: deja de pintar el barrio
+    const a = A[p.barrio_id]; if (!a) continue;
+    a.n++;
+    for (const c of (p.cats || [])) a.cats[c] = (a.cats[c] || 0) + 1;
+    if (!a.last || p.created_at > a.last) a.last = p.created_at;
+  }
+  return A;
+}
+const asistDe = (id) => (AST || (AST = asistAgg()))[id] || { n: 0, cats: {}, last: null };
+function colorAsist(a) {
+  if (!a.n) return COL.nd;
+  return a.n >= ASIST_NIVEL.rojo ? COL.bad : a.n >= (ASIST_NIVEL.amarillo || 1) ? COL.mid : COL.ok;
+}
+function addAsist(p) {
+  if (!p || p.id == null) return;
+  const k = String(p.id), prev = ASISTENCIA.get(k);
+  if (prev && prev.created_at > p.created_at) return;
+  if (!p.barrio_id && p.lat != null) { const f = barrioAt(p.lat, p.lng); if (f) p.barrio_id = f.properties.id; }
+  ASISTENCIA.set(k, p); AST = null;
+}
+let asistAt = 0, asistBusy = false;
+async function loadAsistencia(force) {
+  if (!ASIST_ON || asistBusy) return;
+  if (!force && Date.now() - asistAt < 5 * 60000) return;
+  asistBusy = true;
+  try {
+    const rows = (await store.loadAsist()) || [];
+    ASISTENCIA.clear(); rows.forEach(addAsist);
+    AST = null; asistAt = Date.now();
+    renderAsistLista();
+    if (view.mode === "asist") { renderMap(); }
+  } catch (e) { console.warn("asistencia", e); }
+  finally { asistBusy = false; }
+}
+
 /* ---------- mapa ---------- */
 const map = L.map("map", { zoomControl: false, preferCanvas: true, attributionControl: true }).setView([-24.0888, -57.0788], 14);
 const dark = matchMedia("(prefers-color-scheme: dark)").matches;
@@ -467,6 +538,7 @@ function renderPuntos(all) {
 
 function popupHtml(f) {
   const a = AGG[f.properties.id];
+  const as = ASIST_ON ? asistDe(f.properties.id) : null;
   const rows = [];
   if (a.n) {
     rows.push(["Sin luz", a.luz0, a.n], ["Sin agua", a.agua0, a.n], ["Sin señal", a.sen0, a.n], ["Señal va y viene", a.sen1, a.n]);
@@ -483,6 +555,7 @@ function popupHtml(f) {
   return `<div class="pp"><h3>${esc(nomB(f))}</h3>
     <div class="m">${a.n ? a.n + " reporte" + (a.n > 1 ? "s" : "") + " · último " + ago(a.last) : "Sin reportes en " + perTxt()}${a.n && a.n < MIN ? " · pocos datos todavía" : ""}${value(a) != null && frescura(a) === 2 ? " · color tenue: sin reportes en este filtro hace más de 3 h" : ""}</div>
     ${a.n ? `<table>${rows.map(([t, x, n]) => `<tr><td>${t}</td><td>${pct(x / n)} (${x}/${n})</td></tr>`).join("")}${hrow}${opRows}</table>` : ""}
+    ${as && as.n ? `<table><tr><td><b>Piden ayuda</b></td><td>${as.n} pedido${as.n > 1 ? "s" : ""}</td></tr>${Object.entries(as.cats).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<tr><td>${esc(c)}</td><td>${n}</td></tr>`).join("")}</table>` : ""}
   </div>`;
 }
 // el recuadro del barrio queda abierto cuando llegan reportes nuevos: se actualiza su contenido
@@ -510,9 +583,15 @@ function frescura(a) {
 }
 function renderMap(actualizarPuntos = true) {
   const fade = typeof arbOn !== "undefined" && arbOn ? 0.35 : 1;
-  layer.setStyle((f) => view.bar
-    ? { fillColor: colorFor(value(AGG[f.properties.id])), fillOpacity: (value(AGG[f.properties.id]) == null ? 0.25 : 0.68 * FRESCO[frescura(AGG[f.properties.id])]) * fade, opacity: 1 }
-    : { fillOpacity: 0, opacity: 0.35 });
+  layer.setStyle((f) => {
+    if (!view.bar) return { fillOpacity: 0, opacity: 0.35 };
+    if (view.mode === "asist") {
+      const a = asistDe(f.properties.id);
+      return { fillColor: colorAsist(a), fillOpacity: a.n ? 0.68 : 0.25, opacity: 1 };
+    }
+    const v = value(AGG[f.properties.id]);
+    return { fillColor: colorFor(v), fillOpacity: (v == null ? 0.25 : 0.68 * FRESCO[frescura(AGG[f.properties.id])]) * fade, opacity: 1 };
+  });
   renderLegend();
   if (view.pts && actualizarPuntos) {
     renderPuntos(current());
@@ -522,11 +601,14 @@ function renderMap(actualizarPuntos = true) {
 // Leyenda: completa en pantallas anchas (compu) y compacta en celulares, donde el espacio vale más
 const LEG_ANCHA = matchMedia("(min-width: 900px)");
 function legendFull() {
-  const t = { general: "Estado general", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Problemas de señal " + view.op : "Problemas de señal" }[view.mode];
+  const t = { general: "Estado general", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Problemas de señal " + view.op : "Problemas de señal", asist: "Pedidos de asistencia" }[view.mode];
   const r = view.mode === "general"
     ? [["bad", "Crítico"], ["mid", "Complicado"], ["ok", "Mayormente bien"]]
-    : [["bad", "60% o más"], ["mid", "30 a 59%"], ["ok", "Menos de 30%"]];
-  const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>Menos de ${MIN} reportes</div>${view.bar ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
+    : view.mode === "asist"
+      ? [["bad", ASIST_NIVEL.rojo + " o más pedidos"], ["mid", (ASIST_NIVEL.amarillo || 1) + " a " + (ASIST_NIVEL.rojo - 1) + " pedidos"], ["ok", "1 pedido"]]
+      : [["bad", "60% o más"], ["mid", "30 a 59%"], ["ok", "Menos de 30%"]];
+  const vacio = view.mode === "asist" ? "Sin pedidos" : "Menos de " + MIN + " reportes";
+  const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>${vacio}</div>${view.bar && view.mode !== "asist" ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
   const arb = typeof arbOn !== "undefined" && arbOn
     ? `<b${est ? ' style="margin-top:6px"' : ""}>Árboles caídos</b>${[[1, "En la vereda"], [2, "Ocupa un carril"], [3, "Corta el paso"], [4, "Sobre cables ⚡"]].map(([v, l]) => `<div><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</div>`).join("")}` : "";
   return est + arb;
@@ -538,14 +620,16 @@ function renderLegend() {
   }
   $("#legend").classList.remove("full");
   // compacta: una fila de colores y, debajo, la intensidad por frescura (ocupa ~45 px en vez de ~150)
-  const t = { general: "", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Señal " + view.op : "Sin señal" }[view.mode];
+  const t = { general: "", luz: "Sin luz", agua: "Sin agua", senal: view.op ? "Señal " + view.op : "Sin señal", asist: "Asistencia" }[view.mode];
   const r = view.mode === "general"
     ? [["bad", "Crítico"], ["mid", "Complicado"], ["ok", "Bien"]]
-    : [["bad", "60% o más"], ["mid", "30–59%"], ["ok", "&lt;30%"]];
+    : view.mode === "asist"
+      ? [["bad", "≥" + ASIST_NIVEL.rojo], ["mid", (ASIST_NIVEL.amarillo || 1) + "–" + (ASIST_NIVEL.rojo - 1)], ["ok", "1"]]
+      : [["bad", "60% o más"], ["mid", "30–59%"], ["ok", "&lt;30%"]];
   const it = (bg, l) => `<span><i style="background:${bg}"></i>${l}</span>`;
   const est = view.bar || view.pts
     ? `<div class="l1">${t ? `<b>${esc(t)}</b>` : ""}${r.map(([c, l]) => it(COL[c], l)).join("")}</div>` +
-      `<div class="l2">${it(COL.nd, "Pocos datos")}${view.bar ? `<span><span class="fr">${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</span>` : ""}</div>`
+      `<div class="l2">${it(COL.nd, view.mode === "asist" ? "Sin pedidos" : "Pocos datos")}${view.bar && view.mode !== "asist" ? `<span><span class="fr">${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</span>` : ""}</div>`
     : "";
   const arb = typeof arbOn !== "undefined" && arbOn
     ? `<div class="l1"><b>Árboles</b>${[[1, "Vereda"], [2, "Carril"], [3, "Corta paso"], [4, "Cables"]].map(([v, l]) => `<span><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</span>`).join("")}</div>` : "";
@@ -980,6 +1064,7 @@ $$("[data-mode]").forEach((b) => b.addEventListener("click", () => {
   $$("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", x === b));
   $("#ops").classList.toggle("show", view.mode === "senal");
   if (view.mode !== "senal") view.op = "";
+  if (view.mode === "asist") { AST = null; loadAsistencia(); }
   $$("[data-op]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.op === view.op));
   render(false);
 }));
@@ -1553,6 +1638,87 @@ function distM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 const fmtD = (m) => (m < 1000 ? "a " + Math.round(m / 50) * 50 + " m" : "a " + (m / 1000).toFixed(m < 10000 ? 1 : 0).replace(".", ",") + " km");
+/* ---------- pedir asistencia: formulario, lógica y lista ---------- */
+// lista de pedidos abiertos (la ven los albergues y quienes ayudan)
+function renderAsistLista() {
+  const el = $("#asistLista"); if (!el) return;
+  const list = [...ASISTENCIA.values()].filter((p) => p.estado !== "atendido")
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 40);
+  el.innerHTML = list.length ? list.map((p) => {
+    const f = p.barrio_id ? BY_ID[p.barrio_id] : null;
+    const cats = (p.cats || []).join(" · ");
+    return `<div class="asrow"><div style="flex:1"><b>${esc(f ? nomB(f) : "Sin barrio")}</b><small class="cats">${esc(cats)}${p.detalle ? " — " + esc(p.detalle) : ""}</small></div><small>${ago(p.created_at)}</small></div>`;
+  }).join("") : `<div style="padding:10px 0;color:var(--mut);font-size:13px">Todavía no hay pedidos de asistencia.</div>`;
+}
+const asForm = { lat: null, lng: null, barrio: null, cats: new Set(), otros: false, detalle: "" };
+if (ASIST_ON) {
+  function renderAsistCats() {
+    const ops = ASIST_CATS.map((c) => `<button type="button" data-c="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("");
+    $("#asistCats").innerHTML = ops + `<button type="button" data-c="otros" aria-pressed="false">Otros</button>`;
+  }
+  function paintAsist() {
+    const f = asForm.barrio;
+    $("#asistLocTxt").innerHTML = (asForm.lat != null
+      ? (f ? "Pedido en <b>" + esc(nomB(f)) + "</b>" : "Ubicación marcada")
+      : "¿Dónde lo necesitás?") +
+      "<small>" + (asForm.lat != null ? "Podés cambiarla marcando el mapa." : "Usá tu GPS o marcá el lugar en el mapa") + "</small>";
+    $$("#asistCats button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === "otros" ? asForm.otros : asForm.cats.has(b.dataset.c)));
+    $("#asistOtros").hidden = !asForm.otros;
+  }
+  function resetAsist() {
+    asForm.lat = null; asForm.lng = null; asForm.barrio = null; asForm.cats.clear(); asForm.otros = false; asForm.detalle = "";
+    $("#asistDetalle").value = ""; $("#asistCnt").textContent = "0"; $("#asistErr").textContent = "";
+    $("#asistWrap").hidden = false; $("#asistOk").hidden = true; $("#asistSend").disabled = false; $("#asistSend").textContent = "Pedir asistencia";
+    renderAsistCats(); paintAsist();
+  }
+  function openAsist() { resetAsist(); openSheet("#sheetAsist"); }
+  $("#asistCats").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-c]"); if (!b) return;
+    const k = b.dataset.c;
+    if (k === "otros") asForm.otros = !asForm.otros;
+    else if (asForm.cats.has(k)) asForm.cats.delete(k); else asForm.cats.add(k);
+    paintAsist();
+  });
+  $("#asistDetalle").addEventListener("input", (e) => { asForm.detalle = e.target.value; $("#asistCnt").textContent = e.target.value.length; });
+  $("#asistGps").addEventListener("click", () => {
+    const err = $("#asistErr"); err.textContent = "";
+    if (!navigator.geolocation) { err.textContent = "Este navegador no permite el GPS. Marcá el lugar en el mapa."; return; }
+    err.textContent = "Buscando tu ubicación…";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { asForm.lat = pos.coords.latitude; asForm.lng = pos.coords.longitude; asForm.barrio = barrioAt(asForm.lat, asForm.lng); err.textContent = ""; paintAsist(); },
+      () => { err.textContent = "No pudimos usar tu ubicación. Marcá el lugar en el mapa."; },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  });
+  const PICK_ASIST = { sheet: "#sheetAsist", done: (c) => { asForm.lat = c.lat; asForm.lng = c.lng; asForm.barrio = barrioAt(c.lat, c.lng); paintAsist(); } };
+  $("#asistPick").addEventListener("click", () => startPick(asForm.lat, asForm.lng, "Mové el mapa hasta el lugar donde necesitás la ayuda.", PICK_ASIST));
+  $("#asistSend").addEventListener("click", async () => {
+    const err = $("#asistErr"); err.textContent = "";
+    const detalle = (asForm.detalle || "").trim();
+    if (asForm.lat == null) { err.textContent = "Primero marcá dónde lo necesitás."; return; }
+    if (!asForm.cats.size && !asForm.otros) { err.textContent = "Marcá al menos una cosa que necesitás."; return; }
+    if (asForm.otros && !detalle) { err.textContent = "Contanos en el cuadro de texto qué necesitás."; return; }
+    const cats = [...asForm.cats]; if (asForm.otros) cats.push("Otros");
+    const btn = $("#asistSend"); btn.disabled = true; btn.textContent = "Enviando…";
+    try {
+      const row = await store.insertAsist({ device_id: deviceId, lat: asForm.lat, lng: asForm.lng, barrio_id: asForm.barrio ? asForm.barrio.properties.id : null, cats, detalle: detalle || null, estado: "pendiente" });
+      addAsist({ ...row, estado: row.estado || "pendiente" });
+      $("#asistWrap").hidden = true; $("#asistOk").hidden = false;
+      renderAsistLista();
+      if (view.mode === "asist") renderMap();
+      if (!DEMO) loadAsistencia(true);
+    } catch (e) { err.textContent = e.message || "No se pudo enviar."; }
+    finally { btn.disabled = false; btn.textContent = "Pedir asistencia"; }
+  });
+  // entrada desde la hoja de Ayuda
+  const shAy = document.querySelector("#sheetAyuda .sh");
+  if (shAy) shAy.insertAdjacentHTML("afterend", `<button class="btn primary" id="asistOpen" style="width:100%;margin:2px 0 10px">Pedir asistencia</button><h3 style="margin:6px 0 0;font-size:15px">Pedidos de asistencia</h3><div id="asistLista"></div>`);
+  const aBtn = document.getElementById("asistOpen");
+  if (aBtn) aBtn.addEventListener("click", openAsist);
+} else {
+  document.querySelector('[data-mode="asist"]')?.remove();
+}
+
 function renderAyuda() {
   ayLayer.clearLayers();
   const ps = [...PUNTOS.values()].map((p) => ({ p, st: pState(p) }));
@@ -1583,7 +1749,7 @@ $("#ayList").addEventListener("click", (e) => {
   const p = PUNTOS.get(b.dataset.pid); closeSheets();
   map.setView([p.lat, p.lng], Math.max(map.getZoom(), 16)); setTimeout(() => openPunto(p.id), 300);
 });
-$("#openAyuda").addEventListener("click", () => { renderAyuda(); openSheet("#sheetAyuda"); });
+$("#openAyuda").addEventListener("click", () => { renderAyuda(); renderAsistLista(); openSheet("#sheetAyuda"); });
 const AYUDA_ON = C.PUNTOS_AYUDA !== false;
 if (AYUDA_ON) {
   (document.getElementById("arbChip") || document.getElementById("ptsBtn")).insertAdjacentHTML("afterend", `<button class="capa" id="ayChip" aria-pressed="${view.ay}">Ayuda</button>`);
@@ -1856,6 +2022,7 @@ async function load() {
     rows.forEach(upsert);
     lastLoad = Date.now(); loadErr = false;
     render();
+    if (ASIST_ON) loadAsistencia();   // en paralelo: si la tabla no existe todavía, no afecta al mapa
   } catch (e) {
     console.error(e); loadErr = true; renderLive();
     // si la base no responde, reintenta con espera al azar (20–60 s) para no golpearla todos a la vez
