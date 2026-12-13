@@ -1575,9 +1575,11 @@ $("#qAsist").addEventListener("click", async (e) => {
 });
 function renderQuick(mine) {
   const q = $("#quick");
-  q.hidden = !mine; $("#orTxt").hidden = !mine;
   renderAsistQuick();
-  if (!mine) return;
+  const hayAsist = !$("#qAsist").hidden;   // puede tener un pedido sin haber reportado luz/agua
+  q.hidden = !mine && !hayAsist;
+  $("#orTxt").hidden = !mine;
+  if (!mine) { if (hayAsist) $("#quickTxt").textContent = "Tu pedido de asistencia"; return; }
   const f = mine.barrio_id && BY_ID[mine.barrio_id];
   $("#quickTxt").textContent = "Último reporte " + ago(mine.created_at) + (f ? " · " + nomB(f) : "") + ". ¿Qué cambió?";
   const L = lvl(mine);
