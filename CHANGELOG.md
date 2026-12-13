@@ -10,9 +10,18 @@ Este mapa también se hizo con ideas de la comunidad. Varias propuestas llegaron
 - [@oscarnortiz](https://github.com/oscarnortiz): las ideas de marcar árboles caídos con su ubicación exacta y de prender y apagar capas del mapa, y de que los vecinos confirmen si un árbol "sigue ahí" o "ya lo levantaron". Las tres hoy están en el mapa (#4, #5, #6).
 - [@juanpa27](https://github.com/juanpa27): la idea de sumar ciudades vecinas, empezando por Lambaré, y de ver los datos por ciudad, que llegó con el Gran Asunción (#3).
 - [@gomezag](https://github.com/gomezag): la idea de ver los reportes hora por hora, que hoy está en el panel técnico y en el gráfico por hora de "Buenas noticias" (#7).
-- [@mkipp77-lab](https://github.com/mkipp77-lab): las ideas de recuperar un reporte que no se pudo enviar y de avisar con claridad en qué estado quedó cada envío (#8), y de destacar en el semáforo la información más reciente (#10). Las dos hoy están en el mapa.
+- [@mkipp77-lab](https://github.com/mkipp77-lab): las ideas de recuperar un reporte que no se pudo enviar y de avisar con claridad en qué estado quedó cada envío (#8), y de destacar en el semáforo la información más reciente (#10). Las dos hoy están en el mapa. Además, la corrección del color por frescura al filtrar por operadora, incorporada tal cual (#11).
+- [@mugiwarafx](https://github.com/mugiwarafx): encontró y arregló que los votos "Sigue ahí" / "Ya lo levantaron" no se guardaban en la base (#14), y tres optimizaciones incorporadas tal cual: árboles dibujados solo cerca de la zona visible (#15), resumen y buscador de barrios más ágiles (#16) y la capa Puntos dibujada en mosaicos (#17).
+- [@marioungui](https://github.com/marioungui): cargar las calles solo al terminar de mover el mapa y el celeste de Personal, tomados de su propuesta de ahorro de datos y mejoras para celulares (#13).
 
 Y gracias a los miles de vecinos que reportaron y compartieron el link.
+
+## v2.2 · 13/12/2026
+- Árboles: los votos "Sigue ahí" / "Ya lo levantaron" ahora sí se guardan. Por un error, desde la v2.1 fallaban sin avisar en el sitio real (arreglo de @mugiwarafx, #14).
+- Más rápido en celulares: los árboles se dibujan solo cerca de la zona visible (#15), el resumen y el buscador de barrios no reprocesan todos los reportes con cada letra (#16), la capa Puntos se dibuja en mosaicos en vez de un círculo por vecino (#17), y las calles se descargan solo cuando el mapa termina de moverse (#13).
+- Semáforo por operadora: el color tenue usa el último reporte de esa operadora (#11). Personal se muestra en celeste (#13).
+- El aviso "¿Cambió algo?" se adapta: cada 1 hora para quien todavía le falta algo, y cada 6 horas para quien ya tiene luz, agua y señal. Los avisos de "tus vecinos dicen que volvió/se cortó la luz" siguen igual.
+- Al entrar por primera vez, el mapa muestra solo los barrios; la capa de puntos de ayuda arranca apagada.
 
 ## v2.1.5 · 12/12/2026
 - "Enviar mi reporte por WhatsApp": después de reportar, y en "Actualizar", cada vecino puede mandar su reporte a quien quiera (su comisión vecinal, la Municipalidad, su familia) con un código para el seguimiento. El reporte sigue siendo anónimo: el código identifica siempre al mismo celular, sin nombre ni teléfono. El mapa no envía nada por su cuenta.

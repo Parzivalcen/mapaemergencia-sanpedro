@@ -43,14 +43,14 @@ window.CONFIG = {
   // Operadoras que se pueden elegir
   OPERADORAS: ["Tigo", "Personal", "Claro"],
   // Colores de cada operadora (solo identidad; la calidad de señal usa el semáforo)
-  OPERADORA_COLOR: { Tigo: "#0033a0", Personal: "#6b2c91", Claro: "#da291c" },
+  OPERADORA_COLOR: { Tigo: "#0033a0", Personal: "#00b9ee", Claro: "#da291c" },
 
   // Texto que se comparte por WhatsApp
   // Link oficial del sitio (el que se comparte) y repositorio público del código
   SITIO_URL: "https://mapaemergencia.org",
   REPO_URL: "https://github.com/guidoboselli/mapaemergencia",
   // Agradecimiento que se muestra en Info (el detalle está en CHANGELOG.md)
-  GRACIAS: "Gracias a @curcov, @oscarnortiz, @juanpa27, @gomezag y @mkipp77-lab por sus ideas, y a los miles de vecinos que reportaron.",
+  GRACIAS: "Gracias a @curcov, @oscarnortiz, @juanpa27, @gomezag, @mkipp77-lab, @mugiwarafx y @marioungui por sus aportes, y a los miles de vecinos que reportaron.",
   // Novedades: en Info se muestran las 2 primeras (texto); en el Resumen, la primera en una línea (titulo).
   // La lista completa está en CHANGELOG.md
   NOVEDADES: [

@@ -266,7 +266,7 @@ const store = DEMO ? Demo : Supa;
 if (!DEMO) sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 
 /* ---------- estado de la vista ---------- */
-const view = { mode: "general", op: "", hours: 2, pts: false, bar: true, ay: true, sort: "crit", col: "" };
+const view = { mode: "general", op: "", hours: 2, pts: false, bar: true, ay: false, sort: "crit", col: "" };
 // capas que el vecino prendió o apagó (se recuerdan en este equipo)
 var CAPAS = (() => { try { return JSON.parse(localStorage.getItem("sb_capas")) || {}; } catch (e) { return {}; } })();
 if (typeof CAPAS.bar === "boolean") view.bar = CAPAS.bar;
@@ -369,8 +369,8 @@ const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 // Fondo de calles: OpenStreetMap (libre, sin clave). Si falla, pasa solo a OSM Humanitario.
 const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Barrios: INE 2022';
 const TILES = [
-  { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", o: { maxZoom: 19, attribution: ATTR } },
-  { url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", o: { maxZoom: 19, subdomains: "abc", attribution: ATTR + ' · <a href="https://www.hotosm.org/">HOT</a>' } }
+  { url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", o: { maxZoom: 19, updateWhenIdle: true, updateWhenZooming: false, attribution: ATTR } }, // calles: solo al terminar de mover o hacer zoom (@marioungui, #13)
+  { url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png", o: { maxZoom: 19, updateWhenIdle: true, updateWhenZooming: false, subdomains: "abc", attribution: ATTR + ' · <a href="https://www.hotosm.org/">HOT</a>' } }
 ];
 let tileIdx = 0, tileErr = 0, tileOk = 0;
 let base = L.tileLayer(TILES[0].url, TILES[0].o);
@@ -1388,6 +1388,7 @@ $("#qg").addEventListener("click", async (e) => {
 // Se muestra cada vez que volvés a entrar, si vecinos de tu barrio reportan algo distinto a tu último estado,
 // o si tu reporte tiene más de 1 h.
 let nudgeShownFor = "", reingresoPendiente = true;
+const esperaAviso = (m) => (m.luz && m.agua && lvl(m) === 2 && !(m.arbol > 0) ? 6 : 1);
 function nudgeCheck() {
   const mine = ls.get("sb_mine", null);
   if (!mine || picking || $(".sheet.show")) return;
@@ -1409,7 +1410,8 @@ function nudgeCheck() {
     n = { id: "agua1", t: `Vecinos ${zona} avisan que volvió el agua. ¿A vos también?`, yes: ["agua1", "Sí, volvió"], no: ["same", "No, sigo igual"] };
   else if (ARBOL_ON && mine.arbol == null)
     n = { id: "arbolq", t: UBIC_ON ? "¿Hay un árbol caído en tu cuadra o viste uno cerca?" : "¿Hay un árbol caído en tu cuadra?", yes: ["arbolNo", "No hay"], no: ["arbolForm", "Sí, hay uno"] };
-  else if (hoursSince(mine.created_at) >= 1 || (reingreso && minDesde >= 60))
+  // "¿Cambió algo?": cada 1 h a quien le falta algo; a quien tiene todo bien (luz, agua, señal y sin árbol), cada 6 h
+  else if (hoursSince(mine.created_at) >= esperaAviso(mine) || (reingreso && minDesde >= esperaAviso(mine) * 60))
     n = { id: "old", t: `¿Cambió algo en tu barrio? Es importante que tu reporte esté actualizado. Tu último reporte fue ${ago(mine.created_at)}.`, yes: ["same", "Sigo igual"], no: ["open", "Sí, actualizar"] };
   if (!n || nudgeShownFor === n.id + mine.created_at) return;
   nudgeShownFor = n.id + mine.created_at;
