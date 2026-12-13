@@ -71,8 +71,9 @@ button{cursor:pointer}
 .capa svg{flex:none;opacity:.55}
 .capa[aria-pressed=true]{border-color:var(--acc,#2563eb);background:color-mix(in srgb,var(--acc,#2563eb) 12%,var(--bg));color:var(--acc,#2563eb);font-weight:600}
 .capa[aria-pressed=true] svg{opacity:1}
-.seg{flex:1;display:flex;background:var(--bg2,#eef0f3);border-radius:10px;padding:3px;min-width:0}
-.seg button{flex:1 1 0;min-width:0;border:0;background:none;border-radius:8px;font-size:14px;min-height:34px;color:var(--ink);padding:0 2px}
+.seg{flex:1;display:flex;background:var(--bg2,#eef0f3);border-radius:10px;padding:3px;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;min-width:0;border:0;background:none;border-radius:8px;font-size:14px;min-height:34px;color:var(--ink);padding:0 14px;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 .filters select{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 8px;font-size:14px;min-height:40px}
 #ops{display:none;overflow-x:auto;scrollbar-width:none}#ops.show{display:flex}#ops::-webkit-scrollbar{display:none}
@@ -155,6 +156,9 @@ button{cursor:pointer}
 .dock{position:fixed;z-index:900;left:0;right:0;bottom:0;padding:10px 10px calc(10px + var(--safe-b));display:flex;gap:8px;background:linear-gradient(transparent,var(--bg) 35%)}
 .btn{border:0;border-radius:12px;min-height:50px;padding:0 16px;font-weight:650;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.primary{background:var(--acc);color:#fff;flex:1.5}
+.dock .btn.asist{border-color:var(--asist,#7c3aed);color:var(--asist,#7c3aed);font-weight:650}
+/* en pantallas angostas los 4 botones del dock se quedan sin espacio para el ícono */
+@media (max-width:520px){.dock{gap:6px}.dock .btn svg{display:none}}
 .dock .btn{padding:0 10px;font-size:15px;gap:6px}
 @media(max-width:380px){.dock .btn svg{display:none}}
 .btn.ghost{background:var(--bg2);color:var(--ink);border:1px solid var(--line);flex:1}
@@ -177,7 +181,8 @@ button{cursor:pointer}
 <div class="dock">
   <button class="btn ghost" id="openList"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Resumen</button>
   <button class="btn ghost" id="openAyuda"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-7-4.3-7-9.2A3.8 3.8 0 0 1 10 5.6a3.8 3.8 0 0 1 7 2.2C17 12.7 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Ayuda</button>
-  <button class="btn primary" id="openReport"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/></svg>Reportar mi situación</button>
+  <button class="btn ghost asist" id="openAsist"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-7-4.3-7-9.2A3.8 3.8 0 0 1 10 5.6a3.8 3.8 0 0 1 7 2.2C17 12.7 10 17 10 17z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Solicitar</button>
+  <button class="btn primary" id="openReport"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-6-6.2-6-10.2a6 6 0 0 1 12 0C16 11.8 10 18 10 18z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.2" fill="currentColor"/></svg>Reportar</button>
 </div>
 <div class="nudge" id="nudge" role="status" aria-live="polite">
   <button class="nx" id="nudgeX" aria-label="Cerrar aviso">×</button>

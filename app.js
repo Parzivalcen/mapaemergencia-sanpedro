@@ -1787,13 +1787,14 @@ if (ASIST_ON) {
     } catch (e) { err.textContent = e.message || "No se pudo enviar."; }
     finally { btn.disabled = false; btn.textContent = "Pedir asistencia"; }
   });
-  // entrada desde la hoja de Ayuda
+  // entrada desde la hoja de Ayuda: solo la lista de pedidos, el botón vive en el dock
   const shAy = document.querySelector("#sheetAyuda .sh");
-  if (shAy) shAy.insertAdjacentHTML("afterend", `<button class="btn primary" id="asistOpen" style="width:100%;margin:2px 0 10px">Pedir asistencia</button><h3 style="margin:6px 0 0;font-size:15px">Pedidos de asistencia</h3><div id="asistLista"></div>`);
-  const aBtn = document.getElementById("asistOpen");
-  if (aBtn) aBtn.addEventListener("click", openAsist);
+  if (shAy) shAy.insertAdjacentHTML("afterend", `<h3 style="margin:2px 0 6px;font-size:15px">Pedidos de asistencia</h3><div id="asistLista"></div>`);
+  const dAs = document.getElementById("openAsist");
+  if (dAs) { dAs.style.setProperty("--asist", ASIST_COL); dAs.addEventListener("click", openAsist); }
 } else {
   document.querySelector('[data-mode="asist"]')?.remove();
+  document.getElementById("openAsist")?.remove();
 }
 
 function renderAyuda() {
