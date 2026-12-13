@@ -78,14 +78,18 @@ for (const f of FEATS) {
     for (let y = Math.floor(s * 100); y <= Math.floor(n * 100); y++) (GRID[x + "," + y] || (GRID[x + "," + y] = [])).push(f);
 }
 function barrioAt(lat, lng) {
+  let fondo = null;   // zona local dibujada a mano: solo cuenta si no cae en un barrio
   for (const f of GRID[GK(lng, lat)] || []) {
     const [w, s, e, n] = f._bb;
     if (lng < w || lng > e || lat < s || lat > n) continue;
     for (const p of f._polys) {
-      if (inRing(lng, lat, p[0]) && !p.slice(1).some((h) => inRing(lng, lat, h))) return f;
+      if (inRing(lng, lat, p[0]) && !p.slice(1).some((h) => inRing(lng, lat, h))) {
+        if (f.properties.fondo) { if (!fondo) fondo = f; break; }
+        return f;
+      }
     }
   }
-  return null;
+  return fondo;
 }
 
 /* ---------- zona permitida: los barrios + un margen alrededor ---------- */
@@ -1267,7 +1271,9 @@ function startPick(lat, lng, msg, target) {
 function updatePinTxt() {
   if (!picking) return;
   const c = pinLatLng(), z = zonaDe(c.lat, c.lng);
-  $("#pinOk").textContent = z ? "Confirmar: " + nomB(z.f) : "Fuera de las zonas del mapa";
+  $("#pinOk").textContent = !z ? "Fuera de las zonas del mapa"
+    : z.dentro ? "Confirmar: " + nomB(z.f)
+      : "Confirmar: " + nomB(z.f) + " (+" + z.d + " m)";
 }
 function pinLatLng() {
   const r = $("#map").getBoundingClientRect();
@@ -2125,6 +2131,7 @@ function etiquetas() {
   if (z < 14) { conNombre.forEach((l) => l.unbindTooltip()); conNombre.clear(); return; }
   const vb = map.getBounds().pad(0.2);
   layer.eachLayer((l) => {
+    if (l.feature && l.feature.properties.fondo) return;   // la zona de fondo no lleva nombre
     const ver = vb.intersects(l.getBounds());
     if (ver && !conNombre.has(l)) { l.bindTooltip(l.feature.properties.nombre, { permanent: true, direction: "center", className: "blabel", interactive: false }); conNombre.add(l); }
     else if (!ver && conNombre.has(l)) { l.unbindTooltip(); conNombre.delete(l); }
