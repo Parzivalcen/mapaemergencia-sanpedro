@@ -1970,7 +1970,17 @@ function renderInfo() {
   const arbol = C.ARBOLES_WA ? `<button class="btn arbol" id="arbolBtn"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 20v-6M11 14c-4 0-6-2.5-6-5.2C5 6 7.6 3 11 3s6 3 6 5.8C17 11.5 15 14 11 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>¿Árbol caído? Avisá a la Municipalidad<small>Marcás el lugar y se abre WhatsApp con la ubicación</small></span></button>` : "";
   const nov = (C.NOVEDADES || []).slice(0, 2);
   const novs = nov.length ? `<div class="nov"><b>Novedades</b><ul>${nov.map((n) => `<li><span>${esc(n.fecha)}</span>${esc(n.texto)}</li>`).join("")}</ul>${REPO ? `<a href="${esc(REPO.replace(/\/$/, ""))}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Ver todas las actualizaciones</a>` : ""}</div>` : "";
-  $("#infoBody").innerHTML = about + arbol + groups + tips + `<p class="upd">Números verificados el 11/12/2026. Si algo cambió, avisá a quien administra este mapa.</p>`;
+  const guia = `<h3>Cómo se usa</h3><ul class="guia">
+    <li><b>Solicitar</b> — si necesitás ayuda (agua, alimentos, abrigo, medicamentos, traslado…), marcá qué necesitás y dónde. Tu pedido aparece en el mapa para los albergues y quienes están ayudando. Cuando se resuelva, en <b>Reportar</b> te va a preguntar si ya se satisfizo.</li>
+    <li><b>Reportar</b> — contá si tenés luz, agua y señal. Si estás sin luz, podés indicar desde cuándo. Cuando algo cambie, volvé y actualizá con un toque.</li>
+    <li><b>Asistencia</b> — cuenta los pedidos de ayuda por barrio: cuantos más, más rojo. Es la vista con la que abre el mapa.</li>
+    <li><b>General · Luz · Agua · Señal</b> — el estado combinado del barrio, o cada servicio por separado.</li>
+    <li><b>Resumen</b> — las cifras de la ciudad, la evolución hora por hora y los barrios más críticos.</li>
+    <li><b>Ayuda</b> — lugares que ofrecen internet, carga o agua, y la lista de pedidos abiertos.</li>
+    <li><b>Compartir</b> — manda el link por WhatsApp con un texto listo para el grupo del barrio.</li>
+  </ul>`;
+  const upd = `<p class="upd">Si un número cambió, ${REPO ? `<a href="${esc(REPO.replace(/\/$/, ""))}/issues" target="_blank" rel="noopener">avisá acá</a>` : "avisá a quien administra el mapa"}.</p>`;
+  $("#infoBody").innerHTML = guia + about + arbol + groups + tips + upd;
 }
 renderInfo();
 const PICK_ARBOL = { sheet: "#sheetInfo", done: (c) => {
