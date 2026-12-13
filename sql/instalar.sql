@@ -201,6 +201,18 @@ drop policy if exists "insertar publico" on public.asistencias;
 create policy "insertar publico" on public.asistencias for insert to anon, authenticated with check (true);
 grant select, insert on public.asistencias to anon, authenticated;
 
+-- El vecino que pidió ayuda puede marcarla como resuelta desde la app.
+-- Solo cambia el estado, y solo si el pedido es de ese mismo dispositivo:
+-- la web no puede editar ni borrar nada más.
+create or replace function public.asistencia_resuelta(p_id bigint, p_device text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.asistencias
+     set estado = 'atendido'
+   where id = p_id and device_id = p_device and estado = 'pendiente';
+end $$;
+grant execute on function public.asistencia_resuelta(bigint, text) to anon, authenticated;
+
 
 
 -- =====================================================================

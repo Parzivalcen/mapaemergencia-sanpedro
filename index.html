@@ -222,6 +222,15 @@ button{cursor:pointer}
 textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;resize:vertical}
 .cnt{font-size:12px;color:var(--mut);text-align:right}
 .desde{margin-top:10px}.dl2{font-size:14px;color:var(--mut)}
+#qAsist{margin-top:10px}
+.qasi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg2);font-size:14px}
+.qasi b{display:block;font-size:14px}
+.qasi small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+.qasi>span{display:block;margin-top:8px;font-weight:600}
+.qasi-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.qasi-b button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;font-weight:650}
+.qasi-b button.good{border-color:var(--ok);color:var(--ok)}
+.qasi.hecho{opacity:.75}
 .datein{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;margin-top:6px}
 #desdeSel{grid-template-columns:1fr}#desdeSel button{font-size:15px}
 .quick{background:var(--bg2);border-radius:14px;padding:12px;margin-bottom:14px}
@@ -248,6 +257,7 @@ textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:1
     <h3>Actualización rápida</h3>
     <p id="quickTxt"></p>
     <div class="qg" id="qg"></div>
+    <div id="qAsist" hidden></div>
     <div class="qmsg" id="qmsg" role="status"></div>
     <div class="qmine" id="qMine"></div>
   </div>

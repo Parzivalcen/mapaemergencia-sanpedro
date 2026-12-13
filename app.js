@@ -197,6 +197,10 @@ const Demo = {
     ls.set(this.ak, [...ls.get(this.ak, []), row]);
     return row;
   },
+  async marcarAsistencia(id) {
+    ls.set(this.ak, ls.get(this.ak, []).map((r) => (String(r.id) === String(id) ? { ...r, estado: "atendido" } : r)));
+    return true;
+  },
   subscribe() { setStatus(true); },
   pk: "sb_demo_puntos", vk: "sb_demo_votos",
   async loadPuntos() { return { puntos: ls.get(this.pk, []), votos: ls.get(this.vk, []) }; },
@@ -274,6 +278,13 @@ const Supa = {
     if (!error) return { ...p, created_at: new Date().toISOString() };
     if (/minut/i.test(error.message || "")) throw new Error("Ya pediste ayuda hace poco.");
     throw new Error("No se pudo enviar (" + (error.code || "?") + "). Probá de nuevo en un rato.");
+  },
+  async marcarAsistencia(id) {
+    const { error } = await sb.rpc("asistencia_resuelta", { p_id: Number(id), p_device: deviceId });
+    if (!error) return true;
+    if (/function|does not exist|schema cache/i.test(error.message || ""))
+      throw new Error("Falta actualizar la base (función asistencia_resuelta).");
+    throw new Error("No se pudo guardar. Probá de nuevo.");
   },
   async loadPuntos() {
     const since = new Date(Date.now() - 30 * 86400e3).toISOString(), vs = new Date(Date.now() - 72 * 3600e3).toISOString();
@@ -1528,9 +1539,44 @@ if (FOTO_ON) {
 } else { const fb = document.getElementById("fotoBox"); if (fb) fb.remove(); }
 
 /* ---------- actualización rápida: «ya volvió» ---------- */
+// ¿Ya se satisfizo? El pedido de asistencia de este dispositivo se puede cerrar desde acá.
+function renderAsistQuick() {
+  const el = $("#qAsist"); if (!el) return;
+  const propias = ASIST_ON ? [...ASISTENCIA.values()].filter((a) => a.device_id === deviceId && a.estado !== "atendido") : [];
+  if (!propias.length) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = propias.map((a) => `<div class="qasi" data-id="${esc(String(a.id))}">
+      <b>Tu pedido de asistencia</b>
+      <small>${esc((a.cats || []).join(" · "))}${a.detalle ? " — " + esc(a.detalle) : ""} · ${esc(ago(a.created_at))}</small>
+      <span>¿Ya se satisfizo esa necesidad?</span>
+      <div class="qasi-b"><button class="good" data-ok="1">Sí, ya está</button><button data-ok="0">Todavía no</button></div>
+    </div>`).join("");
+}
+$("#qAsist").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-ok]"); if (!b) return;
+  const box = b.closest(".qasi"), id = box.dataset.id;
+  if (b.dataset.ok === "0") {
+    box.classList.add("hecho");
+    box.querySelector(".qasi-b").innerHTML = "<small>Gracias. Sigue visible en el mapa.</small>";
+    return;
+  }
+  box.querySelector(".qasi-b").innerHTML = "<small>Guardando…</small>";
+  try {
+    await store.marcarAsistencia(id);
+    const a = ASISTENCIA.get(String(id));
+    if (a) { a.estado = "atendido"; AST = null; asistPtsDirty = true; }
+    box.classList.add("hecho");
+    box.querySelector(".qasi-b").innerHTML = "<small>¡Listo! Tu pedido salió del mapa.</small>";
+    renderAsistLista();
+    if (view.mode === "asist") renderMap();
+  } catch (er) {
+    box.querySelector(".qasi-b").innerHTML = `<small style="color:var(--bad)">${esc(er.message || "No se pudo guardar.")}</small><button class="good" data-ok="1">Reintentar</button>`;
+  }
+});
 function renderQuick(mine) {
   const q = $("#quick");
   q.hidden = !mine; $("#orTxt").hidden = !mine;
+  renderAsistQuick();
   if (!mine) return;
   const f = mine.barrio_id && BY_ID[mine.barrio_id];
   $("#quickTxt").textContent = "Último reporte " + ago(mine.created_at) + (f ? " · " + nomB(f) : "") + ". ¿Qué cambió?";
