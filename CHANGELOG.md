@@ -39,7 +39,7 @@ Y gracias a los miles de vecinos que reportaron y compartieron el link.
 - Puntos de ayuda: un solo aviso de "ya no está" ya no oculta el punto (antes bastaba el último voto, y en un momento quedaron ocultos los 42 puntos). Se cierra con 2 vecinos distintos que avisan que ya no está, o tras 2 días sin confirmar, igual que los árboles.
 - Los puntos de ayuda se ven como corazones azules, igual que el ícono de la capa. Un punto cerrado queda 24 h como corazón gris, para marcar que ahí hubo ayuda, y después sale del mapa.
 
-## v2.1.2 · 13/12/2026
+## v2.1.2 · 12/12/2026
 - Informe en vivo: debajo de "actualizaciones" se muestra cuántas fueron cambios de estado reales (volvió o se cortó la luz, el agua o la señal), para distinguirlas de los "sigo igual".
 - El aviso "¿Cambió algo?" al volver a entrar aparece si tu último reporte tiene más de 1 hora (antes, 10 minutos), justo cuando deja de contar como reciente en el semáforo.
 
