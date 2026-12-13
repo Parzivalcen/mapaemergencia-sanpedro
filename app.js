@@ -24,9 +24,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const pct = (x) => Math.round(x * 100) + "%";
 const lvl = (r) => (r.senal_nivel != null ? r.senal_nivel : r.senal ? 2 : 0); // 0 sin · 1 va y viene · 2 buena
 const LVL = ["sin señal", "va y viene", "buena"];
-const CORTE = C.CORTE_INICIO ? new Date(C.CORTE_INICIO) : null;
+// Sin fecha de corte general: esta app arranca de cero, así que solo se pregunta
+// si el corte es el mismo de siempre o si la luz volvió y se cortó otra vez.
 const DESDE = [
-  { k: "corte", t: "Desde el corte general" + (C.CORTE_ETIQUETA ? " (" + C.CORTE_ETIQUETA + ")" : ""), h: () => (CORTE ? (Date.now() - CORTE) / 3.6e6 : null) },
+  { k: "sigue", t: "Sigue sin luz desde el principio" },
   { k: "recorte", t: "Volvió y se cortó otra vez" }
 ];
 const hoursSince = (iso) => (Date.now() - new Date(iso).getTime()) / 3.6e6;
@@ -1205,7 +1206,7 @@ function resetForm() {
   const mine0 = ls.get("sb_mine", null), rej = ls.get("sb_rechazado", null);
   renderQuick(mine0);
   const mine = rej && rej.row ? rej.row : mine0;
-  form.desde = !mine || mine.luz ? null : mine.recorte ? "recorte" : mine.sin_luz_desde && CORTE && Math.abs(new Date(mine.sin_luz_desde) - CORTE) < 60000 ? "corte" : null;
+  form.desde = !mine || mine.luz ? null : mine.recorte ? "recorte" : "sigue";
   if (rej && rej.row) $("#nota").value = rej.row.nota || "";
   if (mine) {
     $("#prev").textContent = rej && rej.row
@@ -1339,7 +1340,7 @@ $("#sendBtn").addEventListener("click", async () => {
     lat: Math.round(form.lat * 1000) / 1000, lng: Math.round(form.lng * 1000) / 1000,
     barrio_id: form.barrio ? form.barrio.properties.id : null,
     luz: form.luz, agua: form.agua, senal: form.nivel > 0, senal_nivel: form.nivel, operadora: form.operadora,
-    sin_luz_desde: !form.luz && form.desde === "corte" && CORTE ? CORTE.toISOString() : null,
+    sin_luz_desde: null,
     ...(ARBOL_ON ? { arbol: form.arbol } : {}),
     ...(UBIC_ON ? (form.arbol > 0 && form.aLat != null ? { arbol_lat: Math.round(form.aLat * 1e4) / 1e4, arbol_lng: Math.round(form.aLng * 1e4) / 1e4 } : { arbol_lat: null, arbol_lng: null }) : {}),
     ...(FOTO_ON && form.arbol > 0 ? { foto: fotoPath || (ls.get("sb_mine", null) || {}).foto || null } : {}),
@@ -1535,9 +1536,9 @@ function renderQuick(mine) {
 function quickRow(k) {
   const mine = ls.get("sb_mine", null); if (!mine) return null;
   const row = { device_id: deviceId, lat: mine.lat, lng: mine.lng, barrio_id: mine.barrio_id, luz: mine.luz, agua: mine.agua,
-    senal_nivel: lvl(mine), operadora: mine.operadora, nota: null, sin_luz_desde: mine.luz ? null : mine.sin_luz_desde || null, recorte: !mine.luz && !!mine.recorte, ...(ARBOL_ON ? { arbol: mine.arbol == null ? null : mine.arbol } : {}), ...(FOTO_ON && mine.arbol > 0 && mine.foto ? { foto: mine.foto } : {}), ...(UBIC_ON && mine.arbol > 0 && mine.arbol_lat ? { arbol_lat: mine.arbol_lat, arbol_lng: mine.arbol_lng } : {}) };
-  if (k === "luz1") { row.luz = true; row.sin_luz_desde = null; row.recorte = false; }
-  if (k === "luz0") { row.luz = false; row.sin_luz_desde = new Date().toISOString(); row.recorte = true; }
+    senal_nivel: lvl(mine), operadora: mine.operadora, nota: null, recorte: !mine.luz && !!mine.recorte, ...(ARBOL_ON ? { arbol: mine.arbol == null ? null : mine.arbol } : {}), ...(FOTO_ON && mine.arbol > 0 && mine.foto ? { foto: mine.foto } : {}), ...(UBIC_ON && mine.arbol > 0 && mine.arbol_lat ? { arbol_lat: mine.arbol_lat, arbol_lng: mine.arbol_lng } : {}) };
+  if (k === "luz1") { row.luz = true; row.recorte = false; }
+  if (k === "luz0") { row.luz = false; row.recorte = true; }
   if (k === "arbol0" || k === "arbolNo") { row.arbol = 0; if (FOTO_ON) row.foto = null; if (UBIC_ON) { row.arbol_lat = null; row.arbol_lng = null; } }
   if (k === "agua1") row.agua = true;
   if (k === "agua0") row.agua = false;
@@ -2040,7 +2041,7 @@ if (DEMO) {
         if (tries >= 40) continue;
         const luz = Math.random() > sev, op = OPS[Math.floor(Math.random() * OPS.length)];
         list.push({ device_id: "ejemplo-" + k++, lat: +lat.toFixed(3), lng: +lng.toFixed(3), barrio_id: f.properties.id,
-          luz, ...(() => { const rc = !luz && Math.random() < 0.25; return { recorte: rc, sin_luz_desde: !luz && !rc && CORTE ? CORTE.toISOString() : null }; })(), agua: Math.random() > sev * 0.8, ...(() => { const q = Math.random(), L = q < sev * 0.5 ? 0 : q < sev ? 1 : 2; return { senal: L > 0, senal_nivel: L }; })(), operadora: op, nota: null,
+          luz, ...(() => { const rc = !luz && Math.random() < 0.25; return { recorte: rc }; })(), agua: Math.random() > sev * 0.8, ...(() => { const q = Math.random(), L = q < sev * 0.5 ? 0 : q < sev ? 1 : 2; return { senal: L > 0, senal_nivel: L }; })(), operadora: op, nota: null,
           created_at: new Date(Date.now() - Math.random() * 5 * 3600e3).toISOString() });
       }
     }
@@ -2074,7 +2075,7 @@ if (DEMO) {
       const f = FEATS.find((x) => x.properties.nombre === "Sajonia") || FEATS[0];
       const c = map.getCenter(), ring = (f.geometry.type === "Polygon" ? f.geometry.coordinates : f.geometry.coordinates[0])[0];
       mine = { device_id: deviceId, lat: ring[0][1], lng: ring[0][0], barrio_id: f.properties.id, luz: false, agua: true, senal: true, senal_nivel: 2,
-        operadora: OPS[0], nota: null, sin_luz_desde: CORTE ? CORTE.toISOString() : null, recorte: false, created_at: new Date(Date.now() - 3600e3).toISOString() };
+        operadora: OPS[0], nota: null, recorte: false, created_at: new Date(Date.now() - 3600e3).toISOString() };
       ls.set("sb_mine", mine); upsert(mine); render(); updateDock();
     }
     const f = BY_ID[mine.barrio_id], zona = f ? "en " + nomB(f) : "cerca tuyo";

@@ -28,10 +28,6 @@ window.CONFIG = {
   // Un punto en ese margen se asigna al barrio más cercano.
   MARGEN_REPORTE_M: 500,
 
-  // Inicio del corte general (para "¿desde cuándo estás sin luz?" y el contador)
-  CORTE_INICIO: "2026-12-08T21:00:00-03:00",
-  CORTE_ETIQUETA: "el martes 21 h",
-
   // Pregunta opcional "¿Hay un árbol caído en tu cuadra?" en el reporte
   PREGUNTA_ARBOL: true,
   // Foto opcional del árbol
