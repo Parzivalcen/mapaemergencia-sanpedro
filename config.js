@@ -24,8 +24,10 @@ window.CONFIG = {
   TIEMPO_REAL: false,
   POLL_SEGUNDOS: 90,
 
-  // Mínimo de reportes para pintar un barrio (con menos queda en gris)
-  MIN_REPORTES: 3,
+  // Mínimo de reportes para pintar un barrio (con menos queda en gris).
+  // En un mapa que arranca de cero conviene 1: con 3, ningún barrio se pinta hasta
+  // que haya tres vecinos reportando. Cuando haya más movimiento, subilo a 2 o 3.
+  MIN_REPORTES: 1,
 
   // Margen alrededor de los barrios donde todavía se puede reportar (en metros).
   // Un punto en ese margen se asigna al barrio más cercano.

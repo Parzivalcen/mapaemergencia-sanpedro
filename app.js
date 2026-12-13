@@ -684,7 +684,7 @@ function legendFull() {
     : view.mode === "asist"
       ? [["bad", ASIST_NIVEL.rojo + " o más pedidos"], ["mid", (ASIST_NIVEL.amarillo || 1) + " a " + (ASIST_NIVEL.rojo - 1) + " pedidos"], ["ok", "1 pedido"]]
       : [["bad", "60% o más"], ["mid", "30 a 59%"], ["ok", "Menos de 30%"]];
-  const vacio = view.mode === "asist" ? "Sin pedidos" : "Menos de " + MIN + " reportes";
+  const vacio = view.mode === "asist" ? "Sin pedidos" : MIN <= 1 ? "Sin reportes" : "Menos de " + MIN + " reportes";
   const est = view.bar || view.pts ? `<b>${esc(t)}</b>${r.map(([c, l]) => `<div><i style="background:${COL[c]}"></i>${l}</div>`).join("")}<div><i style="background:${COL.nd}"></i>${vacio}</div>${view.mode === "asist" ? `<div><i style="background:${ASIST_COL};border-radius:50%"></i>Pedido puntual</div>` : ""}${view.bar && view.mode !== "asist" ? `<div class="frl"><span>${FRESCO.map((o) => `<i style="background:${COL.mid};opacity:${o}"></i>`).join("")}</span>Más fuerte = más reciente</div><small class="frs">Fuerte: última hora · tenue: más de 3 h</small>` : ""}` : "";
   const arb = typeof arbOn !== "undefined" && arbOn
     ? `<b${est ? ' style="margin-top:6px"' : ""}>Árboles caídos</b>${[[1, "En la vereda"], [2, "Ocupa un carril"], [3, "Corta el paso"], [4, "Sobre cables ⚡"]].map(([v, l]) => `<div><i class="ar" style="border-color:${ARB_COL[v]}"></i>${l}</div>`).join("")}` : "";
