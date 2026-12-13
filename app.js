@@ -15,7 +15,8 @@ const opDot = (o) => `<i class="od" style="background:${OPC[o] || "#888"}"></i>`
 const DEMO = !(C.SUPABASE_URL && C.SUPABASE_ANON_KEY);
 // Ciudad del mapa: sale de ciudades.js (este fork cubre una sola ciudad).
 const CIUDAD = (window.CIUDADES && window.CIUDADES.features[0] && window.CIUDADES.features[0].properties.nombre) || "San Pedro de Ycuamandyyú";
-const BBOX = { s: -24.1678, n: -23.8720, w: -57.1650, e: -56.6874 }; // casco urbano + zona ribereña del Río Jejuí Guazú (+1 km)
+// El área del mapa la definen los barrios de barrios.js (ver barrios.js / config.js).
+
 const COL = { ok: "#1f9d55", mid: "#f0b400", bad: "#d7263d", nd: "#9aa3ad" };
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -85,6 +86,43 @@ function barrioAt(lat, lng) {
     }
   }
   return null;
+}
+
+/* ---------- zona permitida: los barrios + un margen alrededor ---------- */
+// Los reportes solo se aceptan dentro de los barrios del mapa o a menos de
+// MARGEN_REPORTE_M metros de su borde. Un punto en ese margen se asigna al barrio
+// más cercano, para que no quede huérfano.
+const MARGEN_M = Number(C.MARGEN_REPORTE_M) > 0 ? Number(C.MARGEN_REPORTE_M) : 300;
+const _CLAT = (window.CIUDADES && window.CIUDADES.features[0] && window.CIUDADES.features[0].properties.lat) || -24.09;
+const M_LAT = 111320, M_LON = 111320 * Math.cos((_CLAT * Math.PI) / 180);
+function _distSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  let t = dx || dy ? ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy) : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+// distancia en metros del punto al borde del barrio
+function distBarrio(f, lat, lng) {
+  const x = lng * M_LON, y = lat * M_LAT;
+  let best = Infinity;
+  for (const p of f._polys) for (const ring of p) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const d = _distSeg(x, y, ring[j][0] * M_LON, ring[j][1] * M_LAT, ring[i][0] * M_LON, ring[i][1] * M_LAT);
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+// devuelve {f, dentro} con el barrio al que corresponde el punto, o null si está fuera del margen
+function zonaDe(lat, lng) {
+  const f = barrioAt(lat, lng);
+  if (f) return { f, dentro: true };
+  let mejor = null, dmin = Infinity;
+  for (const g of FEATS) {
+    const d = distBarrio(g, lat, lng);
+    if (d < dmin) { dmin = d; mejor = g; }
+  }
+  return mejor && dmin <= MARGEN_M ? { f: mejor, dentro: false, d: Math.round(dmin) } : null;
 }
 
 /* ---------- almacenamiento: Supabase o modo prueba ---------- */
@@ -1215,7 +1253,7 @@ $("#nota").addEventListener("input", paintForm);
 // selección de ubicación con pin al centro del mapa
 let picking = false;
 const PICK_ARBOL_LOC = { sheet: "#sheetReport", done: (c) => { form.aLat = c.lat; form.aLng = c.lng; paintForm(); } };
-const PICK_REPORT = { sheet: "#sheetReport", done: (c) => { form.lat = c.lat; form.lng = c.lng; form.barrio = barrioAt(c.lat, c.lng); paintForm(); } };
+const PICK_REPORT = { sheet: "#sheetReport", done: (c, b) => { form.lat = c.lat; form.lng = c.lng; form.barrio = b || barrioAt(c.lat, c.lng); paintForm(); } };
 let pickTarget = PICK_REPORT;
 function startPick(lat, lng, msg, target) {
   picking = true; pickTarget = target || PICK_REPORT;
@@ -1228,8 +1266,8 @@ function startPick(lat, lng, msg, target) {
 }
 function updatePinTxt() {
   if (!picking) return;
-  const c = pinLatLng(), f = barrioAt(c.lat, c.lng);
-  $("#pinOk").textContent = f ? "Confirmar: " + nomB(f) : "Confirmar ubicación";
+  const c = pinLatLng(), z = zonaDe(c.lat, c.lng);
+  $("#pinOk").textContent = z ? "Confirmar: " + nomB(z.f) : "Fuera de las zonas del mapa";
 }
 function pinLatLng() {
   const r = $("#map").getBoundingClientRect();
@@ -1244,8 +1282,9 @@ function endPick() {
 map.on("move", updatePinTxt);
 $("#pinOk").addEventListener("click", () => {
   const c = pinLatLng();
-  if (c.lat < BBOX.s || c.lat > BBOX.n || c.lng < BBOX.w || c.lng > BBOX.e) { $("#pinTxt").textContent = "Ese punto está fuera de " + CIUDAD + ". Mové el mapa."; return; }
-  const t = pickTarget; endPick(); t.done(c);
+  const z = zonaDe(c.lat, c.lng);
+  if (!z) { $("#pinTxt").textContent = "Ese punto está fuera de las zonas del mapa. Mové el mapa."; return; }
+  const t = pickTarget; endPick(); t.done(c, z.f);
 });
 $("#pinCancel").addEventListener("click", endPick);
 if (UBIC_ON) {
@@ -1713,12 +1752,16 @@ if (ASIST_ON) {
     if (!navigator.geolocation) { err.textContent = "Este navegador no permite el GPS. Marcá el lugar en el mapa."; return; }
     err.textContent = "Buscando tu ubicación…";
     navigator.geolocation.getCurrentPosition(
-      (pos) => { asForm.lat = pos.coords.latitude; asForm.lng = pos.coords.longitude; asForm.barrio = barrioAt(asForm.lat, asForm.lng); err.textContent = ""; paintAsist(); },
+      (pos) => {
+        const z = zonaDe(pos.coords.latitude, pos.coords.longitude);
+        if (!z) { err.textContent = "Estás fuera de las zonas del mapa. Marcá el lugar en el mapa."; return; }
+        asForm.lat = pos.coords.latitude; asForm.lng = pos.coords.longitude; asForm.barrio = z.f; err.textContent = ""; paintAsist();
+      },
       () => { err.textContent = "No pudimos usar tu ubicación. Marcá el lugar en el mapa."; },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
     );
   });
-  const PICK_ASIST = { sheet: "#sheetAsist", done: (c) => { asForm.lat = c.lat; asForm.lng = c.lng; asForm.barrio = barrioAt(c.lat, c.lng); paintAsist(); } };
+  const PICK_ASIST = { sheet: "#sheetAsist", done: (c, b) => { asForm.lat = c.lat; asForm.lng = c.lng; asForm.barrio = b || barrioAt(c.lat, c.lng); paintAsist(); } };
   $("#asistPick").addEventListener("click", () => startPick(asForm.lat, asForm.lng, "Mové el mapa hasta el lugar donde necesitás la ayuda.", PICK_ASIST));
   $("#asistSend").addEventListener("click", async () => {
     const err = $("#asistErr"); err.textContent = "";
@@ -2090,7 +2133,11 @@ function etiquetas() {
 const zoomCls = () => { $("#map").classList.toggle("showlabels", map.getZoom() >= 14); etiquetas(); };
 map.on("zoomend", zoomCls);
 map.on("moveend", () => { if (map.getZoom() >= 14) etiquetas(); });
-map.fitBounds(layer.getBounds(), { paddingTopLeft: [8, layout() + 8], paddingBottomRight: [8, 80] });
+// El mapa abre encuadrado en el casco urbano: las localidades ribereñas se ven al alejar,
+// pero el primer vistazo tiene que ser la ciudad (si no, el zoom se va a 10 km y no se lee).
+const _urb = L.featureGroup(layer.getLayers().filter((l) => l.feature && l.feature.properties.urbano));
+const _vista = _urb.getLayers().length ? _urb : layer;
+map.fitBounds(_vista.getBounds(), { paddingTopLeft: [8, layout() + 8], paddingBottomRight: [8, 80] });
 zoomCls();
 render();
 load().then(() => { if (!POLL) store.subscribe(); retryPending(); });

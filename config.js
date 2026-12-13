@@ -24,6 +24,10 @@ window.CONFIG = {
   // Mínimo de reportes para pintar un barrio (con menos queda en gris)
   MIN_REPORTES: 3,
 
+  // Margen alrededor de los barrios donde todavía se puede reportar (en metros).
+  // Un punto en ese margen se asigna al barrio más cercano.
+  MARGEN_REPORTE_M: 500,
+
   // Inicio del corte general (para "¿desde cuándo estás sin luz?" y el contador)
   CORTE_INICIO: "2026-12-08T21:00:00-03:00",
   CORTE_ETIQUETA: "el martes 21 h",
