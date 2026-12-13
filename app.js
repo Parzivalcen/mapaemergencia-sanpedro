@@ -494,7 +494,9 @@ function renderMap(actualizarPuntos = true) {
     ? { fillColor: colorFor(value(AGG[f.properties.id])), fillOpacity: (value(AGG[f.properties.id]) == null ? 0.25 : 0.68 * FRESCO[frescura(AGG[f.properties.id])]) * fade, opacity: 1 }
     : { fillOpacity: 0, opacity: 0.35 });
   renderLegend();
-  if (view.pts && actualizarPuntos) renderPuntos(current());
+  if (view.pts && actualizarPuntos) {
+    renderPuntos(current());
+  }
   if (popupB && popupFeat) { const h = popupHtml(popupFeat); if (h !== popupB.getContent()) popupB.setContent(h); }
 }
 // Leyenda: completa en pantallas anchas (compu) y compacta en celulares, donde el espacio vale más
