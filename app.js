@@ -15,7 +15,7 @@ const opDot = (o) => `<i class="od" style="background:${OPC[o] || "#888"}"></i>`
 const DEMO = !(C.SUPABASE_URL && C.SUPABASE_ANON_KEY);
 // Ciudad del mapa: sale de ciudades.js (este fork cubre una sola ciudad).
 const CIUDAD = (window.CIUDADES && window.CIUDADES.features[0] && window.CIUDADES.features[0].properties.nombre) || "San Pedro de Ycuamandyyú";
-const BBOX = { s: -24.1214, n: -24.0563, w: -57.1142, e: -57.0434 }; // casco urbano de San Pedro de Ycuamandyyú (+2 km)
+const BBOX = { s: -24.1678, n: -23.8720, w: -57.1650, e: -56.6874 }; // casco urbano + zona ribereña del Río Jejuí Guazú (+1 km)
 const COL = { ok: "#1f9d55", mid: "#f0b400", bad: "#d7263d", nd: "#9aa3ad" };
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
