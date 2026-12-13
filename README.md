@@ -1,57 +1,54 @@
-# Mapa de emergencia · Gran Asunción
+# Mapa de emergencia · San Pedro de Ycuamandyyú
 
-**👉 https://mapaemergencia.org**
-
-Un mapa para saber, entre todos, qué barrios de Asunción y del Gran Asunción siguen sin luz, sin agua o sin señal. Cada vecino cuenta cómo está en su casa y el mapa arma una foto en tiempo real de la ciudad: qué barrios están peor, cuáles se van recuperando y cuánta gente sigue esperando.
+Un mapa para saber, entre todos, cómo está la ciudad: qué barrios siguen sin luz, sin agua o sin señal, y qué vecinos necesitan asistencia. Cada persona cuenta cómo está y el mapa arma una foto en tiempo real.
 
 Es una **iniciativa ciudadana**: no es un sitio oficial, no tiene fines de lucro y todo lo que hay acá, el código y los datos, es abierto.
 
-Al 12 de diciembre de 2026, más de **25.000 vecinos** habían enviado unos **35.000 reportes**, con picos de más de **1.100 personas** conectadas al mismo tiempo. Las cifras actualizadas están en el [informe en vivo](https://mapaemergencia.org/informe.html), y los cambios del sitio en [CHANGELOG.md](CHANGELOG.md).
+⚠️ **Esto no es un servicio de emergencias.** Reportar acá no avisa a ninguna autoridad. Ante una emergencia, llamá al **911**.
 
-¿Querés aportar? Mirá [CONTRIBUTING.md](CONTRIBUTING.md).
+## Qué cubre
 
-Cubre Asunción y 9 ciudades vecinas: Lambaré, Fernando de la Mora, Villa Elisa, Luque, San Lorenzo, Ñemby, Mariano Roque Alonso, San Antonio y Capiatá.
+- **9 barrios del casco urbano** de San Pedro de Ycuamandyyú: San Rafael, Nuestra Señora de la Asunción, San José, San Roque, María Auxiliadora, Fátima, San Miguel, Inmaculada y Santa Ana.
+- **3 localidades ribereñas** del distrito: Santa Ana (rural), Puerto San Roque y Loma Pytã.
+- **"Exterior"**: una zona dibujada a mano que cubre el borde del casco urbano, incluido el predio del ex aeropuerto (Chiquitunga), donde el INE no delimita barrios.
 
----
+Solo se puede reportar dentro de esas zonas o a menos de 500 m de su borde.
 
 ## Cómo se usa
 
-1. Entrá a **mapaemergencia.org** desde el celular.
-2. Tocá **Reportar**, marcá dónde estás y contá si tenés **luz**, **agua** y **señal**. Tarda menos de un minuto y no hace falta registrarse.
-3. Cuando algo cambie, por ejemplo que volvió la luz, tocá **Actualizar** y avisalo con un toque. Si tus vecinos reportan cambios, la app te va a preguntar si a vos también te pasó.
+1. Entrá desde el celular y tocá **Reportar**: marcá dónde estás y contá si tenés **luz**, **agua** y **señal**. Si estás sin luz, podés indicar desde qué fecha.
+2. Si necesitás ayuda, tocá **Solicitar**: elegí qué necesitás (agua, alimentos, abrigo, medicamentos, traslado, etc.) y el pedido aparece en el mapa para los albergues y quienes están ayudando.
+3. Cuando algo cambie, **actualizá** tu estado con un toque.
 
 Cada barrio se pinta como un semáforo:
 
 - 🔴 **Rojo:** la mayoría de los vecinos no tiene los servicios.
 - 🟡 **Amarillo:** situación complicada o mezclada.
 - 🟢 **Verde:** la mayoría está bien.
-- ⚪ **Gris:** todavía hay pocos reportes. ¡Sumá el tuyo!
+- ⚪ **Gris:** todavía hay pocos reportes.
 
-Arriba del mapa elegís qué ver: **Barrios** (el semáforo), **Puntos** (cada reporte), **Árboles** y **Ayuda**. Abajo, en **Resumen**, están las cifras de la ciudad, la **evolución** hora por hora, los barrios más críticos y el **progreso**: cuántos vecinos avisaron que volvió la luz o el agua.
-
-El **[informe en vivo](https://mapaemergencia.org/informe.html)** junta todo en una página para compartir con prensa o autoridades: cifras, evolución, rankings de barrios y uso del sitio. Se actualiza solo.
-
-Si ves un **árbol caído**, marcalo en el mismo reporte con su nivel de urgencia, dónde está (en tu cuadra o en otro lugar) y, si querés, una foto. Y si tenés un local con luz, internet o agua para compartir, cargalo en **Ayuda → Quiero ayudar**.
-
-> ⚠️ **Esto no es un servicio de emergencias.** Reportar acá no avisa a nadie. Ante una emergencia, llamá al **911**. Para reclamos de luz, ANDE atiende en el **160**.
+El modo **Asistencia** cuenta pedidos abiertos por barrio: cuantos más, más rojo. Los pedidos puntuales se ven como puntos violeta.
 
 ## Los datos son de todos
 
-Los reportes son **anónimos**: no pedimos nombre ni teléfono, y la ubicación se guarda aproximada. Para saber cuánta gente usa el mapa contamos visitas con un identificador aleatorio, sin cookies de terceros ni IP. Se publican como **datos abiertos** (licencia CC BY 4.0) para que cualquiera pueda usarlos: vecinos, periodistas, investigadores, ANDE, ESSAP o la Municipalidad.
+Los reportes son **anónimos**: no pedimos nombre ni teléfono, y la ubicación se guarda aproximada. Para saber cuánta gente usa el mapa contamos visitas con un identificador aleatorio, sin cookies de terceros ni IP. Se publican como **datos abiertos** (licencia CC BY 4.0).
 
-Desde el mapa, en **Resumen → Datos abiertos**, se descargan en planillas (CSV, se abren en Excel) o en formato de mapa (GeoJSON, para QGIS). También hay una API pública: los detalles están en [TECNICO.md](TECNICO.md).
+El comentario del reporte de servicios es privado. El pedido de asistencia, en cambio, **es público**, porque su sentido es que lo lean quienes ayudan.
 
-Son reportes de vecinos, **sin verificar**. Sirven para ver tendencias y ayudar a priorizar, no reemplazan la información oficial.
+Son reportes de vecinos, **sin verificar**. Sirven para ver tendencias, no reemplazan la información oficial.
 
 ## Cómo ayudar
 
-- **Reportá y compartí el link** en el grupo de WhatsApp de tu barrio. Un barrio necesita al menos 3 reportes para tomar color.
-- **Actualizá tu estado** cuando algo cambie: así sabemos cómo avanza la reposición.
-- **¿Sabés programar?** El código es libre (MIT). Proponé mejoras con un *issue* o un *pull request*. Empezá por [TECNICO.md](TECNICO.md).
-- **¿Querés hacerlo en otra ciudad?** Está pensado para copiarse: [TECNICO.md](TECNICO.md) explica cómo armarlo en una tarde.
+- **Reportá y compartí** el link en el grupo de WhatsApp de tu barrio.
+- **Actualizá tu estado** cuando algo cambie.
+- **¿Sabés programar?** El código es libre (MIT). Mirá [TECNICO.md](TECNICO.md) para entender cómo está armado y [CONTRIBUTING.md](CONTRIBUTING.md) para proponer cambios.
+
+## Origen
+
+Este mapa es una adaptación del [Mapa de emergencia del Gran Asunción](https://github.com/guidoboselli/mapaemergencia), creado por [Guido Boselli](https://www.linkedin.com/in/guidoboselli/) junto a otras personas colaboradoras, y publicado con licencia MIT. De ese proyecto vienen la aplicación, el esquema de la base de datos y la idea del semáforo por barrio.
+
+Los polígonos de barrios son de la cartografía censal 2022 del [INE](https://www.ine.gov.py/). El trazado del río y la base del mapa son de OpenStreetMap.
 
 ## Contacto
 
-Desarrollado por [Guido Boselli](https://www.linkedin.com/in/guidoboselli/), con los reportes de miles de vecinos del Gran Asunción y las ideas de quienes colaboraron en GitHub: ver [Gracias](CHANGELOG.md#gracias).
-
-¿Viste un error o tenés una sugerencia? Escribinos en [Issues](https://github.com/guidoboselli/mapaemergencia/issues).
+¿Viste un error o tenés una sugerencia? Escribinos en [Issues](https://github.com/Parzivalcen/mapaemergencia-sanpedro/issues).

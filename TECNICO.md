@@ -9,13 +9,13 @@ Todo lo necesario para entender, mejorar o replicar el mapa en otra ciudad. Para
 | Página | Archivos estáticos (HTML + JS, sin frameworks) en Cloudflare, con dominio propio. También funciona en Netlify o GitHub Pages | Gratis (dominio ~10 USD/año) |
 | Base de datos | Supabase (Postgres), región São Paulo | Gratis para empezar; con tráfico alto, plan Pro (25 USD/mes por organización + ~10 a 15 USD por proyecto) |
 | Mapa base | OpenStreetMap, con respaldo de OSM Humanitario (HOT) | Gratis |
-| Barrios | 68 de Asunción y 221 de 9 ciudades de Central, del INE (Censo 2022), simplificados | — |
+| Barrios | 13 zonas de San Pedro de Ycuamandyyú: 9 barrios del casco urbano, 3 localidades ribereñas y la zona local "Exterior". INE, Censo 2022 | — |
 
 ### Archivos
 
 - `index.html` y `app.js`: la app completa.
 - `config.js`: lo único que hay que editar (claves, textos, teléfonos, operadoras, hora del corte, avisos).
-- `barrios.js`: barrios de Asunción y del Gran Asunción (213 KB, 43 KB comprimido), con propiedades `id` (código INE), `nombre`, `ciudad`, `pob` y `viv` (población y viviendas, solo para Asunción). Para otra ciudad, reemplazalo por sus polígonos.
+- `barrios.js`: las 13 zonas de San Pedro, con propiedades `id` (código INE de 8 dígitos), `nombre`, `ciudad` y `urbano` (si es casco urbano, para el encuadre inicial). Las zonas con `fondo: true` se dibujan debajo de los barrios y solo reciben los puntos que no caen en ninguno (es el caso de la zona local "Exterior"). Para otra ciudad, reemplazalo por sus polígonos.
 - `ciudades.js`: límites de las ciudades, que se dibujan con línea marcada y nombre.
 - `CHANGELOG.md`: registro de cambios. Las dos últimas novedades se muestran en Info (`NOVEDADES` en `config.js`).
 - `informe.html`: informe público en vivo (cifras, evolución, señal por operadora, árboles y rankings).
@@ -45,11 +45,11 @@ Descargas desde la app (Resumen → Datos abiertos): resumen por barrio (CSV/Geo
 API REST (Power BI, Python, R, Excel → Datos → Desde web), con el encabezado `apikey: <SUPABASE_ANON_KEY de config.js>`:
 
 ```
-GET https://whllvpsufbhwyethggkf.supabase.co/rest/v1/reportes?select=id,created_at,device_id,lat,lng,barrio_id,luz,agua,senal,senal_nivel,operadora,sin_luz_desde,recorte,arbol,arbol_lat,arbol_lng,foto&order=created_at.desc
-GET https://whllvpsufbhwyethggkf.supabase.co/rest/v1/ultimos?select=*
-GET https://whllvpsufbhwyethggkf.supabase.co/rest/v1/cambios?select=*
-GET https://whllvpsufbhwyethggkf.supabase.co/rest/v1/estadisticas
-POST https://whllvpsufbhwyethggkf.supabase.co/rest/v1/rpc/informe     (cuerpo: {})
+GET https://TU-PROYECTO.supabase.co/rest/v1/reportes?select=id,created_at,device_id,lat,lng,barrio_id,luz,agua,senal,senal_nivel,operadora,sin_luz_desde,recorte,arbol,arbol_lat,arbol_lng,foto&order=created_at.desc
+GET https://TU-PROYECTO.supabase.co/rest/v1/ultimos?select=*
+GET https://TU-PROYECTO.supabase.co/rest/v1/cambios?select=*
+GET https://TU-PROYECTO.supabase.co/rest/v1/estadisticas
+POST https://TU-PROYECTO.supabase.co/rest/v1/rpc/informe     (cuerpo: {})
 ```
 
 `rpc/informe` devuelve en JSON todo lo que muestra el informe en vivo: totales, porcentajes, árboles por urgencia, series por hora, rankings de barrios y uso del sitio. Se recalcula cada 5 min.
