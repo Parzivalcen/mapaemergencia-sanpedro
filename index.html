@@ -474,9 +474,11 @@ textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:1
 
 <style>
 .about{background:var(--bg2);border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin:2px 0 6px}
-#infoBody .guia{margin:6px 0 14px;padding-left:18px}
-#infoBody .guia li{margin:7px 0;font-size:14px;line-height:1.4}
+#infoBody .guia{margin:6px 0 14px;padding-left:0}
+#infoBody .guia li{display:block;align-items:initial;gap:0;padding:8px 0;font-size:14px;line-height:1.4;border-top:1px solid var(--line)}
+#infoBody .guia li:first-child{border-top:0}
 #infoBody .guia b{color:var(--ink)}
+#infoBody .upd a{display:inline;background:none;color:var(--acc);padding:0;min-height:0;min-width:0;font-weight:650;text-decoration:underline;white-space:normal}
 .ig .about a{display:inline;background:none;color:var(--acc);padding:0;min-height:0;min-width:0;font-weight:650;text-decoration:underline;white-space:normal}
 .arbol{width:100%;justify-content:flex-start;text-align:left;background:#e8f5ec;color:#14532d;border:1px solid #b7e1c4;margin:4px 0 4px;padding:10px 12px;min-height:58px}
 .arbol span{display:flex;flex-direction:column;font-size:15px}.arbol small{font-weight:400;font-size:12.5px;color:#3f6b4f}
