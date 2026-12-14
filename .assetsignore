@@ -1,0 +1,25 @@
+# ============================================================
+#  Archivos del repo que NO se publican como parte del sitio
+# ============================================================
+# Mismo formato que .gitignore. Solo lo usa Cloudflare Workers.
+# Si migrás a Cloudflare Pages, esto no aplica: Pages publica todo
+# el directorio de salida (y ahí `_headers` sí funciona).
+
+# Backend y scripts de base de datos: nunca públicos.
+sql/
+
+# Control de versiones y tooling
+.git/
+.gitignore
+.assetsignore
+wrangler.jsonc
+wrangler.toml
+
+# Configuración de otras plataformas (no se sirven como archivo)
+_headers
+_redirects
+.nojekyll
+
+# Documentación y licencia: no hacen falta en el sitio
+*.md
+LICENSE

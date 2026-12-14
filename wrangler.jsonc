@@ -1,0 +1,24 @@
+// ============================================================
+//  Cloudflare Workers · configuración de despliegue
+// ============================================================
+//
+//  Este proyecto es un sitio estático puro (HTML + JS, sin build).
+//  Cloudflare, cuando corre `npx wrangler deploy` sobre el repo,
+//  busca este archivo para saber QUÉ publicar. Sin él, el deploy
+//  falla con: "Missing entry-point to Worker script or to assets directory".
+//
+//  `directory: "."` = publicá la carpeta del repo tal cual, como sitio.
+//  Qué NO se publica está en `.assetsignore` (sql/, .git, *.md, etc.).
+
+{
+  // Tiene que coincidir con el nombre del proyecto en Cloudflare.
+  "name": "mapaemergencia-sanpedro",
+  "compatibility_date": "2026-12-01",
+
+  "assets": {
+    // No hay paso de build: el repo ES el sitio.
+    "directory": ".",
+    // Una URL que no existe devuelve 404 normal, no index.html.
+    "not_found_handling": "none"
+  }
+}
