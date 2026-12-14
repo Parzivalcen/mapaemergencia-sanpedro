@@ -8,6 +8,10 @@
 # Backend y scripts de base de datos: nunca públicos.
 sql/
 
+# Material de difusión (imágenes para redes y el script que las genera).
+# No son parte del sitio: si algún día querés publicar una, va aparte.
+difusion/
+
 # Control de versiones y tooling
 .git/
 .gitignore
