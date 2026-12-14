@@ -97,6 +97,13 @@ window.CONFIG = {
       { nombre: "Emergencias (policía, bomberos, ambulancia)", tel: "911" },
       { nombre: "Bomberos Voluntarios", tel: "132" }
     ]},
+    // Números que la Municipalidad dispone para emergencias (no son la línea
+    // de atención ciudadana del municipio). Para sumar WhatsApp, cambiar tel por wa
+    // y usar el formato internacional: 595 + número sin el 0 inicial.
+    { titulo: "Emergencias — Municipalidad", items: [
+      { nombre: "Emergencias municipales", tel: "0971847978", detalle: "Número dispuesto por la Municipalidad" },
+      { nombre: "Emergencias municipales (alternativo)", tel: "0972883472", detalle: "Si el primero no responde" }
+    ]},
     { titulo: "Luz — ANDE", items: [
       { nombre: "Reclamo por falta de energía", tel: "160", detalle: "Opción 1" },
       { nombre: "WhatsApp de ANDE (asistente «Luz»)", wa: "595962160160", detalle: "0962 160 160 · reclamos sin llamar" },
