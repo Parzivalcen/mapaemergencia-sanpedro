@@ -74,7 +74,7 @@ window.CONFIG = {
 
   // Texto que se comparte por WhatsApp
   // Link oficial del sitio (el que se comparte) y repositorio público del código
-  SITIO_URL: "https://parzivalcen.github.io/mapaemergencia-sanpedro/",
+  SITIO_URL: "https://spemergencia.org/",
   REPO_URL: "https://github.com/Parzivalcen/mapaemergencia-sanpedro",
   // Agradecimiento que se muestra en Info (el detalle está en CHANGELOG.md)
   GRACIAS: "Gracias a Guido Boselli y a quienes colaboraron en el mapa original del Gran Asunción, y a los vecinos de San Pedro de Ycuamandyyú que reportan.",
